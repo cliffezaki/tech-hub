@@ -37,6 +37,16 @@ export function Navbar({ siteName = "Tech Hub", identity }: { siteName?: string;
     const [items, setItems] = useState(defaults)
     const [staff, setStaff] = useState(false)
     const [signedIn, setSignedIn] = useState(false)
+    const more = useRef<HTMLDetailsElement>(null)
+    const pinned = useRef(false)
+    useEffect(()=>{
+        pinned.current=false
+        function dismiss(event:PointerEvent){
+            if(more.current && !more.current.contains(event.target as Node)){more.current.open=false;pinned.current=false}
+        }
+        document.addEventListener("pointerdown",dismiss)
+        return ()=>document.removeEventListener("pointerdown",dismiss)
+    },[open])
     const path = usePathname()
     const trigger = useRef<HTMLButtonElement>(null)
     const drawer = useRef<HTMLDivElement>(null)
@@ -80,7 +90,7 @@ export function Navbar({ siteName = "Tech Hub", identity }: { siteName?: string;
         document.body.style.overflow = "hidden"
         drawer.current?.querySelector<HTMLElement>("button")?.focus()
         function key(e: KeyboardEvent) {
-            if (e.key === "Escape") setClosing(true)
+            if (e.key === "Escape") { if(more.current?.open){more.current.open=false;pinned.current=false;more.current.querySelector("summary")?.focus()} else setClosing(true) }
             if (e.key === "Tab") {
                 const links =
                     drawer.current?.querySelectorAll<HTMLElement>("a,button,summary")
@@ -209,8 +219,8 @@ export function Navbar({ siteName = "Tech Hub", identity }: { siteName?: string;
                                         {i.href === "/tech-kenya" ? "Tech Kenya" : i.name}
                                     </Link>
                                 ))}
-                            {items.some(i => !i.hidden && secondary.has(i.href)) && <details className="border-b" onPointerEnter={event => { if (event.pointerType === "mouse") event.currentTarget.open = true }}>
-                                <summary className="cursor-pointer py-3 text-lg font-semibold">More</summary>
+                            {items.some(i => !i.hidden && secondary.has(i.href)) && <details ref={more} className="border-b" onPointerLeave={e=>{if(e.pointerType==="mouse" && !pinned.current)e.currentTarget.open=false}} onPointerEnter={event => { if (event.pointerType === "mouse") event.currentTarget.open = true }}>
+                                <summary onClick={e=>{e.preventDefault();pinned.current=!pinned.current;if(more.current)more.current.open=pinned.current}} className="cursor-pointer py-3 text-lg font-semibold">More</summary>
                                 <div className="grid pb-3 pl-4">{items.filter(i => !i.hidden && secondary.has(i.href)).map(i => <Link key={i.id} href={i.href} className="py-2 hover:underline" onClick={() => setClosing(true)}>{i.name}</Link>)}</div>
                             </details>}
                             {signedIn ? <details className="mt-5">
