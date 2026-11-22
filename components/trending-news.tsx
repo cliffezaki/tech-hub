@@ -98,7 +98,7 @@ export function TrendingNews() {
             </li>)}
         </ol> : <p className={styles.empty} role="status">{status === "loading" ? "Loading tech updates…" : "Fresh briefings are not available right now. Please check back soon."}</p>}
         {!!stories.length && <p className={styles.footer}>{status === "ready" ? "Updated automatically" : "Showing recent briefings · Updates temporarily delayed"}</p>}
-        <dialog ref={dialog} className={styles.dialog} aria-labelledby="briefing-title" onCancel={() => setSelected(null)} onClose={() => setSelected(null)} onClick={event => {
+        <dialog ref={dialog} className={`editorial-briefing ${styles.dialog}`} aria-labelledby="briefing-title" onCancel={() => setSelected(null)} onClose={() => setSelected(null)} onClick={event => {
             if (event.target === event.currentTarget) {
                 const box = event.currentTarget.getBoundingClientRect()
                 if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) setSelected(null)

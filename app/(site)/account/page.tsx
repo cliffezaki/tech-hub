@@ -129,8 +129,8 @@ export default function AccountPage() {
             setBusy(false)
         }
     }
-    const socialLinks = providers.length > 0 && <div className="my-4 grid gap-2 sm:grid-cols-2">
-        {providers.map(provider => <a className="rounded-lg border bg-card px-4 py-3 text-center font-semibold hover:bg-muted" key={provider} href={"/api/auth/social/"+provider}>{user ? "Connect" : "Continue with"} {provider === "google" ? "Google" : "Apple"}</a>)}
+    const socialLinks = <div className="my-4 grid gap-2 sm:grid-cols-2">
+        {["google","apple"].map(provider => !providers.includes(provider) ? <button type="button" disabled key={provider} className="rounded-lg border p-3 text-muted-foreground">Continue with {provider === "google" ? "Google" : "Apple"} <small>(unavailable)</small></button> : <a className="rounded-lg border bg-card px-4 py-3 text-center font-semibold hover:bg-muted" key={provider} href={"/api/auth/social/"+provider}>{user ? "Connect" : "Continue with"} {provider === "google" ? "Google" : "Apple"}</a>)}
     </div>
     if (user) return <><AccountSettings user={user} staff={staff} onSaved={setUser} onLogout={()=>{setUser(null);setStaff(false);changeMode("login");window.dispatchEvent(new Event("account-changed"))}} />{socialLinks}{message && <p role="status">{message}</p>}</>
     return (

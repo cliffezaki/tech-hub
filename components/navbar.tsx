@@ -230,7 +230,7 @@ export function Navbar({ siteName = "Tech Hub", identity }: { siteName?: string;
                                     {signedIn && <Link href="/reader" className="py-3" onClick={() => setClosing(true)}>Reading List</Link>}
                                     {staff && <Link href="/admin" className="py-3" onClick={() => setClosing(true)}>Publishing Dashboard</Link>}
                                 </div>
-                            </details> : <div className="mt-5 flex items-center gap-2 font-semibold text-brand-red"><a className="py-3" href="/account">Log in</a><span aria-hidden="true">/</span><a className="py-3" href="/account?mode=register">Sign Up</a></div>}
+                            </details> : <div className="mt-5 flex items-center gap-2 font-semibold text-brand-red"><a className="py-3" href="/account">Log In</a></div>}
                         </nav>
                     </div>
                 </div>

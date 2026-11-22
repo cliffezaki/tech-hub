@@ -460,3 +460,11 @@
  .explainer-links a:nth-child(odd){padding-right:1rem}
  .explainer-links a:nth-child(even){padding-left:1rem;border-left:1px solid hsl(var(--border))}
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  .editorial-briefing[open] { animation: editorial-open 180ms ease-out; }
+  @keyframes editorial-open {
+    from { opacity: 0; transform: scale(.98); }
+    to { opacity: 1; transform: scale(1); }
+  }
+}
