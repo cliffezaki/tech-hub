@@ -130,20 +130,21 @@ export function AdminShell({
                     </span>
 
                     <div className="ml-auto flex items-center gap-2">
-                        <Link href="/" target="_blank">
-                            <Button variant="outline" size="sm">
-                                <ExternalLink className="mr-2 h-4 w-4" />
-                                View site
-                            </Button>
-                        </Link>
+                        <Button variant="outline" size="sm" asChild>
+                            <Link href="/" target="_blank" title="View site">
+                                <ExternalLink className="mr-2 h-4 w-4 max-[360px]:mr-0" />
+                                <span className="max-[360px]:sr-only">View site</span>
+                            </Link>
+                        </Button>
                         {status?.authConfigured && (
                             <Button
                                 variant="ghost"
                                 size="sm"
                                 onClick={handleLogout}
+                                title="Sign out"
                             >
-                                <LogOut className="mr-2 h-4 w-4" />
-                                Sign out
+                                <LogOut className="mr-2 h-4 w-4 max-[360px]:mr-0" />
+                                <span className="max-[360px]:sr-only">Sign out</span>
                             </Button>
                         )}
                     </div>
