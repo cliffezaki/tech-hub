@@ -2,6 +2,8 @@ import { createClient } from "next-sanity"
 import type { SanityClient } from "next-sanity"
 import { randomUUID } from "node:crypto"
 import { articleVisible } from "@/lib/article-visibility"
+import { hasArticleSearchChanged } from "@/lib/article-seo"
+import { articleSubmissions, indexNowEnabled } from "@/lib/indexnow/events"
 import { unstable_rethrow } from "next/navigation"
 
 import { apiVersion, dataset, projectId, writeToken } from "@/sanity/env"
@@ -38,6 +40,8 @@ const ARTICLE_PROJECTION = `{
     mainImage,
     status,
     featured,
+    contentModifiedAt,
+    _createdAt,
     _updatedAt
 }`
 
@@ -53,6 +57,10 @@ const PAGE_PROJECTION = `{
 
 interface SanityArticleDoc {
     _id: string
+    _rev?: string
+    _type?: string
+    contentModifiedAt?: string
+    _createdAt?: string
     title?: string
     slug?: string | { current?: string }
     excerpt?: string
@@ -101,6 +109,7 @@ function toArticle(doc: SanityArticleDoc): Article {
         status: doc._id.startsWith("drafts.") ? "draft" : doc.status,
         slug: typeof doc.slug === "object" ? doc.slug.current : doc.slug,
         imageUrl,
+        publishedAt: Number.isFinite(Date.parse(doc.publishedAt || "")) ? doc.publishedAt : doc._createdAt,
         updatedAt: doc._updatedAt,
     })
 }
@@ -206,6 +215,34 @@ export function createSanityStore(): ContentStore {
         }
         return true
     }
+    async function articleDocuments(id: string) {
+        const articleId = logicalId(id)
+        if (!/^[A-Za-z0-9_.-]{1,128}$/.test(articleId)) return [null, null]
+        const docs = await requireWriteClient().getDocuments([articleId, `drafts.${articleId}`])
+        return docs.map(doc => doc?._type === "article" ? doc as unknown as SanityArticleDoc : null)
+    }
+
+    function publicVersion(doc: SanityArticleDoc | null): Article | null {
+        if (!doc) return null
+        const article = toArticle(doc)
+        return articleVisible(article) ? article : null
+    }
+
+    function enqueueArticleChanges(transaction: ReturnType<SanityClient["transaction"]>, before: Article | null, after: Article | null, at: string, deleted = false) {
+        if (indexNowEnabled()) {
+            for (const job of articleSubmissions(before, after, at, deleted)) {
+                transaction.createIfNotExists(job)
+            }
+        }
+        return transaction
+    }
+
+    function deleteArticleDocument(transaction: ReturnType<SanityClient["transaction"]>, doc: SanityArticleDoc) {
+        // Guard the revision we took the old public URL from before removing it.
+        if (doc._rev) transaction.patch(doc._id, patch => patch.ifRevisionId(doc._rev!).set({ status: doc.status || "published" }))
+        transaction.delete(doc._id)
+    }
+
     function deduplicate<T extends { _id: string }>(docs: T[]) {
         const byId = new Map<string, T>()
         for (const doc of docs) {
@@ -284,31 +321,89 @@ export function createSanityStore(): ContentStore {
 
         async createArticle(input, createOnlyId) {
             const client = requireWriteClient()
+            const timestamp = new Date().toISOString()
             const document = {
                 _id: storedId(createOnlyId || randomUUID(), input.status),
                 _type: "article",
-                ...toDocFields({ ...input, slug: input.slug || input.title }),
+                ...toDocFields({
+                    ...input,
+                    slug: slugify(input.slug || input.title) || generateId(),
+                    publishedAt: Number.isFinite(Date.parse(input.publishedAt)) ? input.publishedAt : timestamp,
+                }),
+                ...(input.status !== "draft" ? { contentModifiedAt: timestamp } : {}),
+            }
+            const article = toArticle({ ...document, _createdAt: timestamp, _updatedAt: timestamp })
+            if (input.status !== "draft" && indexNowEnabled()) {
+                const transaction = client.transaction()
+                if (createOnlyId) {
+                    const existing = await client.getDocument(document._id)
+                    if (existing) return toArticle(existing as unknown as SanityArticleDoc)
+                }
+                transaction.create(document)
+                await enqueueArticleChanges(transaction, null, article, timestamp).commit()
+                return article
             }
             const created = createOnlyId
                 ? await client.createIfNotExists(document)
                 : await client.create(document)
-
             return toArticle(created as unknown as SanityArticleDoc)
         },
 
-        async updateArticle(id, patch) {
-            if (!(await patchDocument("article", id, toDocFields(patch), patch.status))) return null
-            return this.getArticle(id)
+        async updateArticle(id, patch, expectedScheduledRevision) {
+            const client = requireWriteClient()
+            const [live, draft] = await articleDocuments(id)
+            const current = draft || live
+            if (!current) return null
+            if (expectedScheduledRevision && (live || draft?._rev !== expectedScheduledRevision)) return null
+
+            const timestamp = new Date().toISOString()
+            const before = publicVersion(live)
+            const nextStatus = patch.status || (draft ? "draft" : current.status || "published")
+            const nextId = storedId(id, nextStatus)
+            const slug = patch.slug ? slugify(patch.slug) || toArticle(current).slug : undefined
+            const fields = toDocFields({ ...patch, slug })
+            const next = { ...current, ...fields, _type: "article", _id: nextId, status: nextStatus }
+            const after = nextStatus === "draft" ? null : toArticle(next)
+            if (after) {
+                const modified = hasArticleSearchChanged(before, after) ? timestamp : before?.contentModifiedAt
+                if (modified) {
+                    fields.contentModifiedAt = next.contentModifiedAt = after.contentModifiedAt = modified
+                }
+            }
+
+            const transaction = client.transaction()
+            if (nextId === current._id) {
+                transaction.patch(nextId, builder => {
+                    if (current._rev) builder.ifRevisionId(current._rev)
+                    return builder.set(fields)
+                })
+            } else {
+                deleteArticleDocument(transaction, current)
+                if (live && current === draft && live._rev) {
+                    transaction.patch(live._id, builder => builder.ifRevisionId(live._rev!).set({ status: live.status || "published" }))
+                }
+                next.publishedAt = toArticle(next).publishedAt
+                delete next._rev
+                delete next._updatedAt
+                delete next._createdAt
+                if (live && current === draft) transaction.createOrReplace(next)
+                else transaction.create(next)
+            }
+            const unpublishes = nextStatus === "draft" && (patch.status === "draft" || current === live)
+            if (unpublishes && live && current === draft) deleteArticleDocument(transaction, live)
+
+            await enqueueArticleChanges(transaction, before, after || (unpublishes ? null : before), timestamp).commit()
+            return toArticle({ ...next, _updatedAt: timestamp })
         },
 
         async deleteArticle(id) {
-            const client = requireWriteClient()
-            const existing = await rawDocument("article", id)
-            if (!existing) {
-                return false
-            }
+            const [live, draft] = await articleDocuments(id)
+            if (!live && !draft) return false
 
-            await client.transaction().delete(logicalId(id)).delete(`drafts.${logicalId(id)}`).commit()
+            const transaction = requireWriteClient().transaction()
+            if (live) deleteArticleDocument(transaction, live)
+            if (draft) deleteArticleDocument(transaction, draft)
+            await enqueueArticleChanges(transaction, publicVersion(live), null, new Date().toISOString(), true).commit()
             return true
         },
 

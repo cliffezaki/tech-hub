@@ -120,3 +120,33 @@ Without Supabase variables, development stores private records in `.data/platfor
 With Supabase configured, development uses that project, so point it only at staging.
 Invalid database configuration and deployed environments never fall back to local
 private files. Sanity content follows its own dataset settings independently.
+
+## Enable IndexNow on My Tech Hub (Netlify)
+
+1. In Netlify, set `INDEXNOW_ENABLED=true` for the **Production** context and
+   Functions runtime when preparing the approved deployment.
+   The integration also uses the existing `ADMIN_SESSION_SECRET`, Sanity project
+   and write token, and canonical site URL `https://mytechhub.online`. Leave the
+   flag off in preview and development contexts.
+2. Deploy the reviewed version and confirm the verification file at
+   `https://mytechhub.online/4ce522ceae754d6ead0434eaf12bf405.txt` responds with
+   HTTP 200 and its exact key as plain text.
+3. Check **Settings → IndexNow**. After approval, use **Submit sitemap articles**
+   and confirm the eligible count. Installation never queues a sitemap backfill
+   automatically.
+
+There is no SQL migration. The publishing dashboard writes IndexNow submission
+records in the same Sanity transaction as public article changes. Sanity stores
+the queue and attempts under private document IDs beginning with `indexnow.`.
+Netlify runs the delivery function every five minutes. Due scheduled articles
+are made public through the same publishing path. The first eligible batch
+contains up to 200 unique URLs and subsequent batches observe any retry deadline.
+A crash after IndexNow receives a request and before Sanity records the result
+can cause the worker to retry that request. Changes made directly in Sanity
+Studio or by external scripts bypass the website publishing transaction. Use the
+publishing dashboard for automated submissions.
+
+HTTP 202 records receipt while key validation is pending. HTTP 200 confirms
+receipt with a validated key. Search engine indexing is tracked separately in
+the relevant webmaster tools. To pause delivery, disable `INDEXNOW_ENABLED` in
+Netlify and redeploy. Any records already in Sanity are retained.

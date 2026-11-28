@@ -92,6 +92,7 @@ export interface Article {
     status: ArticleStatus
     featured: boolean
     updatedAt?: string
+    contentModifiedAt?: string
 }
 
 export interface PageContent {
@@ -187,6 +188,7 @@ export interface ArticleSummary {
     section: ArticleSection
     author: string
     publishedAt: string
+    contentModifiedAt?: string
     readTime: string
     href: string
     imageUrl?: string

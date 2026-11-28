@@ -23,6 +23,7 @@ const richContent = load(await readFile("lib/rich-content.ts", "utf8"), {})
 const visibility = load(await readFile("lib/article-visibility.ts", "utf8"), {})
 const demoPhotos = load(await readFile("lib/demo-photos.ts", "utf8"), {})
 const normalize = load(await readFile("lib/store/normalize.ts", "utf8"), { "@/lib/types": types, "@/lib/rich-content": richContent, "@/lib/demo-photos": demoPhotos, "node:crypto": { randomUUID } })
+const articleSeo = load(await readFile("lib/article-seo.ts", "utf8"), { "@/lib/types": types })
 const documents = new Map()
 let uuid = 0
 function makeClient(perspective = "published") { return {
@@ -36,6 +37,7 @@ function makeClient(perspective = "published") { return {
         if (!documents.has(doc._id)) documents.set(doc._id, { ...doc })
         return documents.get(doc._id)
     },
+    getDocuments: async ids => ids.map(id => documents.get(id) || null),
     fetch: async (query, params) => {
         const docs = [...documents.values()].filter(d => perspective === "raw" || !d._id.startsWith("drafts."))
         const shape = d => query.includes('"slug": slug.current') ? { ...d, slug: d.slug.current } : { ...d }
@@ -56,7 +58,13 @@ function makeClient(perspective = "published") { return {
     transaction: () => {
         const operations = []
         const tx = {
+            create: doc => { operations.push(() => documents.set(doc._id, { ...doc })); return tx },
             createOrReplace: doc => { operations.push(() => documents.set(doc._id, { ...doc })); return tx },
+            patch: (id, build) => {
+                const patch = { ifRevisionId: () => patch, set: fields => { operations.push(() => documents.set(id, { ...documents.get(id), ...fields })); return patch } }
+                build(patch)
+                return tx
+            },
             delete: id => { operations.push(() => documents.delete(id)); return tx },
             commit: async () => operations.forEach(run => run()),
         }
@@ -66,6 +74,8 @@ function makeClient(perspective = "published") { return {
 const client = makeClient()
 const adapter = load(await readFile("lib/store/sanity-store.ts", "utf8"), {
     "@/lib/article-visibility": visibility,
+    "@/lib/article-seo": articleSeo,
+    "@/lib/indexnow/events": { indexNowEnabled: () => false },
     "next-sanity": { createClient: () => client },
     "node:crypto": { randomUUID: () => `generated-${++uuid}` },
     "next/navigation": { unstable_rethrow: () => {} },

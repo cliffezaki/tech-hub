@@ -83,6 +83,10 @@ export default function AdminSettingsPage() {
 
     return (
         <div className="space-y-6">
+            <Link href="/admin/settings/indexnow" className="block rounded-xl border bg-card p-5 transition-colors hover:border-brand-red">
+                <h2 className="font-semibold">IndexNow</h2>
+                <p className="mt-1 text-sm text-muted-foreground">Verify the key file, submit published articles, and review submission history.</p>
+            </Link>
             <Link href="/admin/settings/identity" className="block rounded-xl border bg-card p-5 transition-colors hover:border-brand-red">
                 <h2 className="text-xl font-semibold">Site Identity →</h2>
                 <p className="mt-2 text-sm text-muted-foreground">Manage your logo, light and dark variants, favicon, site name and social sharing previews.</p>

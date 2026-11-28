@@ -26,7 +26,7 @@ export interface ContentStore {
     getArticleBySlug(slug: string, includeDrafts?: boolean): Promise<Article | null>
     /** A supplied deterministic id creates only if absent, never overwriting edited content. */
     createArticle(input: Omit<Article, "id">, createOnlyId?: string): Promise<Article>
-    updateArticle(id: string, patch: Partial<Article>): Promise<Article | null>
+    updateArticle(id: string, patch: Partial<Article>, expectedScheduledRevision?: string): Promise<Article | null>
     deleteArticle(id: string): Promise<boolean>
 
     listPages(includeDrafts?: boolean): Promise<PageContent[]>

@@ -6,6 +6,8 @@ import { getSiteUrl } from "@/lib/site"
 import { ARTICLE_SECTIONS } from "@/lib/types"
 import { authorHref } from "@/lib/authors"
 
+export const dynamic = "force-dynamic"
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     const baseUrl = getSiteUrl()
 
@@ -34,7 +36,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
             ...[...new Set(articles.flatMap(a => a.tags || []).map(topicSlug))].map(topic => ({ url: `${baseUrl}/topics/${topic}`, changeFrequency: "weekly" as const, priority: 0.4 })),
             ...articles.map((article) => ({
                 url: `${baseUrl}${article.href}`,
-                lastModified: new Date(article.publishedAt),
+                lastModified: new Date(article.contentModifiedAt || article.publishedAt),
                 changeFrequency: "weekly" as const,
                 priority: 0.7,
             })),

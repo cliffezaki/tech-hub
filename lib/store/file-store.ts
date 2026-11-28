@@ -1,3 +1,5 @@
+import { hasArticleSearchChanged } from "@/lib/article-seo"
+import { articleVisible } from "@/lib/article-visibility"
 import fs from "fs"
 import path from "path"
 
@@ -132,6 +134,7 @@ export function createFileStore(): ContentStore {
                 slug: uniqueSlug(slugify(input.slug || input.title), articles),
                 updatedAt: new Date().toISOString(),
             })
+            if (articleVisible(article)) article.contentModifiedAt = article.updatedAt
 
             const destination = path.join(ARTICLES_DIR, `${id}.json`)
             if (createOnlyId) {
@@ -164,6 +167,10 @@ export function createFileStore(): ContentStore {
                 ),
                 updatedAt: new Date().toISOString(),
             })
+
+            if (articleVisible(article) && hasArticleSearchChanged(articleVisible(current) ? current : null, article)) {
+                article.contentModifiedAt = article.updatedAt
+            }
 
             writeJson(path.join(ARTICLES_DIR, `${id}.json`), article)
             return article

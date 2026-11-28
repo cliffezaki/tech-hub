@@ -3,6 +3,7 @@ import { pinnedFirst } from "@/lib/placements"
 import "server-only"
 import { cache } from "react"
 import { articleVisible } from "@/lib/article-visibility"
+import { articleHref } from "@/lib/article-seo"
 
 import { getStore } from "@/lib/store"
 import { BUILTIN_PAGES, mergeBuiltinPages } from "@/lib/builtin-pages"
@@ -52,8 +53,9 @@ function toSummary(article: Article): ArticleSummary {
         section: article.section,
         author: article.author,
         publishedAt: article.publishedAt,
+        contentModifiedAt: article.contentModifiedAt,
         readTime: article.readTime,
-        href: `/${article.section}/${article.slug}`,
+        href: articleHref(article),
         imageUrl: article.imageUrl,
         imageAlt: article.imageAlt,
         featured: article.featured,
@@ -66,7 +68,7 @@ function isPublished(article: Article) {
 }
 
 /** Every public read goes through here, so drafts can never leak onto the live site. */
-const getPublishedArticles = cache(async (): Promise<Article[]> => {
+export const getPublishedArticles = cache(async (): Promise<Article[]> => {
     const articles = await getStore().listArticles(false)
     const placements = await readPlacements()
     return articles.map(a=>withPlacements(a,placements)).filter(isPublished).sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt))

@@ -19,6 +19,9 @@ const articles = [
 const exports = {}
 class Clock extends Date { static now() { return now } }
 const imports = {
+    "@/lib/article-seo": { articleHref: a => `/${a.section}/${a.slug}` },
+    "@/lib/placement-store": { readPlacements: async () => ({}), withPlacements: a => a },
+    "@/lib/placements": {},
     "server-only": {}, react: { cache: fn => fn },
     "@/lib/article-visibility": { articleVisible: a => a.status === "published" },
     "@/lib/store": { getStore: () => ({ listArticles: async () => articles }) },

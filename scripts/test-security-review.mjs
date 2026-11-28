@@ -49,7 +49,7 @@ const ids = Array.from({ length: 100 }, () => normalize.generateId())
 assert.equal(new Set(ids).size, ids.length); assert(ids.every(id => /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(id)))
 const temp = await mkdtemp(path.join(os.tmpdir(), "techhub-security-review-"))
 await mkdir(path.join(temp, "articles")); await mkdir(path.join(temp, "pages")); await writeFile(path.join(temp, "settings.json"), JSON.stringify({ secret: "MUST_NOT_LEAK" }))
-const store = load(await readFile("lib/store/file-store.ts", "utf8"), { fs, path, "@/lib/types": types, "./normalize": normalize }, { process: { env: { NODE_ENV: "test", CMS_TEST_CONTENT_DIR: temp }, cwd: () => temp } }).createFileStore()
+const store = load(await readFile("lib/store/file-store.ts", "utf8"), { fs, path, "@/lib/types": types, "./normalize": normalize, "@/lib/article-seo": {}, "@/lib/article-visibility": {} }, { process: { env: { NODE_ENV: "test", CMS_TEST_CONTENT_DIR: temp }, cwd: () => temp } }).createFileStore()
 for (const id of ["../settings", "../../settings", "..\\settings", "/settings", "x/y", "x%2f..%2fsettings"]) {
     assert.equal(await store.getArticle(id), null); assert.equal(await store.getPage(id), null)
     assert.equal(await store.deleteArticle(id), false); assert.equal(await store.deletePage(id), false)
@@ -72,6 +72,7 @@ const draftArticle = { id: "draft", status: "draft", ownerId: "internal-owner" }
 let actor = null
 let permissions = []
 const articleImports = {
+    "@/lib/placement-store": { readPlacements: async () => ({}), withPlacements: article => article },
     "next/server": jsonResponse,
     "node:crypto": crypto,
     "@/lib/api": {},

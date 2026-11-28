@@ -191,6 +191,9 @@ export async function PUT(request: Request, { params }: Props) {
     } catch (error) {
         if ((error as Error).message === "Unknown featured placement") return NextResponse.json({error:(error as Error).message}, {status:400})
         if ((error as {status?:number}).status === 409) return NextResponse.json({error:"Placements changed while saving. Reload before trying again."}, {status:409})
+        if ((error as { statusCode?: number }).statusCode === 409) {
+            return NextResponse.json({ error: "The article changed while saving. Reload and try again." }, { status: 409 })
+        }
         return handleError(error, "Failed to update article")
     }
 }
@@ -236,6 +239,9 @@ export async function DELETE(request: Request, { params }: Props) {
         revalidateSite()
         return NextResponse.json({ message: "Deleted successfully" })
     } catch (error) {
+        if ((error as { statusCode?: number }).statusCode === 409) {
+            return NextResponse.json({ error: "The article changed before deletion. Reload and try again." }, { status: 409 })
+        }
         return handleError(error, "Failed to delete article")
     }
 }

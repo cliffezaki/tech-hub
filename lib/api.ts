@@ -57,6 +57,7 @@ export function requireWritableStore() {
 /** Public pages are cached; content edits have to invalidate them to show up immediately. */
 export function revalidateSite() {
     revalidatePath("/", "layout")
+    revalidatePath("/sitemap.xml")
 }
 
 export function handleError(error: unknown, fallback: string) {

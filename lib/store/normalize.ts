@@ -109,6 +109,7 @@ export function normalizeArticle(input: unknown): Article {
             : [],
         manualOrder: typeof raw.manualOrder === "number" ? raw.manualOrder : 0,
         sponsorship: typeof raw.sponsorship === "string" ? raw.sponsorship : "",
+        contentModifiedAt: typeof raw.contentModifiedAt === "string" && Number.isFinite(Date.parse(raw.contentModifiedAt)) ? raw.contentModifiedAt : undefined,
         updatedAt:
             typeof raw.updatedAt === "string" ? raw.updatedAt : undefined,
     }
