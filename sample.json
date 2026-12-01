@@ -1,0 +1,35 @@
+{
+  "slug": "how-noise-cancelling-headphones-work",
+  "title": "How do noise-cancelling headphones quiet a train carriage?",
+  "description": "A train’s rumble fades while a nearby voice still cuts through. Inside the ear cups, microphones, tiny speakers and a snug seal each do a different job.",
+  "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/d/df/Sony-WH-1000XM3-kabellose-Bluetooth-Noise-Cancelling-Kopfhoerer.3.jpg",
+  "imageAlt": "Sony WH-1000XM3 over-ear noise-cancelling headphones",
+  "imageCredit": "www.digitalpush.net via Wikimedia Commons · CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)",
+  "imageSource": "https://commons.wikimedia.org/wiki/File:Sony-WH-1000XM3-kabellose-Bluetooth-Noise-Cancelling-Kopfhoerer.3.jpg",
+  "sources": [
+    {
+      "name": "University of Michigan",
+      "title": "Technology Brief 22: Noise-Cancellation Headphones",
+      "url": "https://cad2e.eecs.umich.edu/techbriefs/tb22.pdf"
+    },
+    {
+      "name": "Sony",
+      "title": "What is Noise-Cancelation and what can I expect?",
+      "url": "https://www.sony.co.in/electronics/support/wireless-headphones-bluetooth-headphones/mdr-1000x/articles/00203389"
+    },
+    {
+      "name": "Audio Engineering Society",
+      "title": "Active Noise Cancellation Distortions in Headphones",
+      "url": "https://www.listeninc.com/wp/media/2025/08/AES-Headphone-Conf-2025_ANC-Headphone-Distortion.pdf"
+    }
+  ],
+  "paragraphs": [
+    "Switch on noise cancellation halfway through a train journey, before you start a song. The low rumble beneath your seat seems to retreat. Someone across the aisle can still ask whether the next stop is theirs. Both sounds reach the same pair of headphones, yet one has become much harder to hear. Part of the explanation lies in what the headphones can do with the air trapped between each speaker and your ear.",
+    "Sound travels as a succession of small changes in air pressure. Think of one low, steady note. At your ear, the pressure rises a little, falls a little and repeats. A headphone speaker can make pressure changes of its own. If it produces a dip at just the moment the outside sound produces a rise, the two changes add together. Match their sizes closely enough and the combined pressure barely shifts. Your ear has much less of that note to detect.",
+    "Engineers call this destructive interference. Timing matters as much as volume. If the speaker delivers its dip too late, some of the original rise has already reached you. If the dip is too shallow, some of the rise survives. Getting that timing and strength right for the noise arriving at a particular ear is the job of the electronics behind the cushion.",
+    "One way to do it is to put a microphone on the outside of the ear cup. It samples the sound on its way in. The electronics account for how that sound changes as it passes through the cup and cushion, then calculate a signal for the speaker. Another design places a microphone inside the cup, where it can measure how much unwanted sound remains and feed that information back into the system. Some headphones use both arrangements together.",
+    "The train rumble gives the system a comparatively forgiving target. A low note takes longer to complete each rise and fall than a high one. A small timing error therefore takes up a smaller fraction of its cycle. A steady motor or ventilation fan also keeps producing much the same pattern from one moment to the next. A voice changes pitch and loudness as the speaker forms each word, and the sharp sounds in speech can still cut through even when the lower parts grow quieter.",
+    "Try a simple comparison at home with a fan running. Put the headphones on with cancellation switched off and leave the music paused. The cushion and the material of the cup already soften some of the sound, particularly at higher pitches. Now switch cancellation on without moving the headphones. Listen for the change in the deeper hum. Keeping the fit the same lets you hear what the electronics contribute on top of the physical barrier.",
+    "You can play music over the cancelling signal because the headphone speaker can reproduce both at once. You can also leave the music off entirely, which makes the effect easier to pick out. Take the headphones off and the fan is still moving just as much air, just as loudly. What changed was the pressure pattern in the small space beside your ears. The passenger across the aisle never heard the carriage grow quiet."
+  ]
+}

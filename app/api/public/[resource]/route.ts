@@ -1,3 +1,4 @@
+import {desk} from "@/lib/everyday"
 import { requestNewsletter } from "@/lib/newsletter-verification"
 import { readJson } from "@/lib/request-security"
 import { cookies } from "next/headers"
@@ -48,7 +49,7 @@ export async function GET(request: Request, { params }: Context) {
             )
         if (resource === "likes") {
             const articleId = url.searchParams.get("articleId") || ""
-            const article = await getStore().getArticle(articleId, false)
+            const article = await interactionArticle(articleId, false)
             if (!article || !articleVisible(article)) return NextResponse.json({error:"Article not found"},{status:404})
             const user = await currentUser()
             const guest = (await cookies()).get("techhub_like")?.value
@@ -57,7 +58,7 @@ export async function GET(request: Request, { params }: Context) {
             return NextResponse.json({ count: rows.length, liked: !!identity && rows.some(r => r.userId === identity) }, {headers:{"Cache-Control":"no-store"}})
         }
         if (resource === "comments") {
-            const article = await getStore().getArticle(url.searchParams.get("articleId") || "", false)
+            const article = await interactionArticle(url.searchParams.get("articleId") || "", false)
             if (!article || !articleVisible(article)) return NextResponse.json({error:"Article not found"},{status:404})
             return NextResponse.json(
                 (await listRecords<RecordData>("comments", {
@@ -146,7 +147,7 @@ export async function POST(request: Request, { params }: Context) {
             const previous = jar.get("techhub_like")?.value || ""
             const guest = /^[a-f0-9-]{36}$/.test(previous) ? previous : randomUUID()
             const identity = user?.id || guest
-            const article = await getStore().getArticle(String(body.articleId || ""), false)
+            const article = await interactionArticle(String(body.articleId || ""), false)
             if (!article || !articleVisible(article)) return NextResponse.json({error:"Article not found"},{status:404})
             if (!(await throttle(`like:${identity}`, 30)) || !(await throttle("like:site", 300))) return NextResponse.json({error:"Please try again later."},{status:429})
             const id = createHash("sha256").update(`${article.id}:${identity}`).digest("hex")
@@ -165,7 +166,7 @@ export async function POST(request: Request, { params }: Context) {
                     },
                     { status: 403 }
                 )
-            const article = await getStore().getArticle(
+            const article = await interactionArticle(
                 String(body.articleId || ""), false
             )
             if (!article || !articleVisible(article))
@@ -291,3 +292,11 @@ export async function POST(request: Request, { params }: Context) {
     }
 }
 import { articleVisible } from "@/lib/article-visibility"
+
+async function interactionArticle(id:string, drafts:false) {
+    if(id.startsWith("everyday-")){
+        const entry=(await desk()).editions.find(e=>"everyday-"+e.slug===id)
+        if(entry)return {id,status:"published" as const,title:entry.title}
+    }
+    return getStore().getArticle(id,drafts)
+}

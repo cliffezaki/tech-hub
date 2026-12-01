@@ -1,3 +1,4 @@
+import { desk, editionPath } from "@/lib/everyday"
 import { topicSlug } from "@/lib/topics"
 import type { MetadataRoute } from "next"
 
@@ -28,6 +29,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
         return [
             ...staticRoutes,
+            ...(await desk()).editions.map(e=>({url:baseUrl+editionPath(e.slug),lastModified:new Date(e.updated)})),
             ...[...new Set(articles.map(a => authorHref(a.author)))].map(href => ({
                 url: `${baseUrl}${href}`, changeFrequency: "weekly" as const, priority: 0.4,
             })),

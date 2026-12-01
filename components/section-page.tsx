@@ -1,3 +1,4 @@
+import { EverydayFeature } from "@/components/everyday-feature"
 import { kenyaFeed } from "@/lib/kenya-feed"
 import Link from "next/link"
 import { ArticleCollection } from "@/components/article-collection"
@@ -49,7 +50,7 @@ export async function SectionPage({ section }: { section: ArticleSection }) {
             </header>}
 
             <AdSlot slot={section} />
-            {articles.length === 0 ? (
+            {articles.length === 0 && section === "how-stuff-works" ? <EverydayFeature /> : articles.length === 0 ? (
                 <div className="py-20 text-center">
                     <FileText className="mx-auto h-10 w-10 text-muted-foreground/40" />
                     <h2 className="mt-4 text-xl font-bold">Nothing here yet</h2>
@@ -61,9 +62,10 @@ export async function SectionPage({ section }: { section: ArticleSection }) {
                     </Link>
                 </div>
             ) : (
-                section === "how-stuff-works" ? <ExplainerCollection articles={articles} discovery={discovery} published={published} /> : section === "how-to" ? <ArticleCollection articles={articles} leadLayout /> : section === "reviews" ? <ReviewCollection articles={articles} /> : <SectionCollection kenyaStories={kenyaStories} articles={articles} section={section} />
+                section === "how-stuff-works" ? <ExplainerCollection articles={articles} discovery={discovery} published={published} daily={<EverydayFeature />} /> : section === "how-to" ? <ArticleCollection articles={articles} leadLayout /> : section === "reviews" ? <ReviewCollection articles={articles} /> : <SectionCollection kenyaStories={kenyaStories} articles={articles} section={section} />
             )}
         </div>
         </>
     )
 }
+

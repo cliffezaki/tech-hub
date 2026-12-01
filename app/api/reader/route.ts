@@ -1,3 +1,4 @@
+import {readerEditions} from "@/lib/everyday"
 import { NextResponse } from "next/server"
 import { currentUser, sameOrigin, throttle } from "@/lib/accounts"
 import { readJson } from "@/lib/request-security"
@@ -33,7 +34,7 @@ export async function POST(request: Request) {
             return NextResponse.json({ message: "Your deletion request is recorded for the site owner. Your account remains active until it is processed." }, { headers })
         }
         if (!["bookmark", "history", "preferences", "clear-history"].includes(action)) return NextResponse.json({ error: "Unknown action." }, { status: 400, headers })
-        const articles = action === "clear-history" ? [] : await getAllArticleSummaries()
+        const articles = action === "clear-history" ? [] : (await Promise.all([getAllArticleSummaries(),readerEditions()])).flat()
         const articleId = String(body.articleId || "")
         if (["bookmark", "history"].includes(action) && !articles.some(a => a.id === articleId) && !(action === "bookmark" && body.saved === false)) return NextResponse.json({ error: "Article unavailable." }, { status: 404, headers })
         const availableTopics = new Set(articles.flatMap(a => [a.category, ...(a.tags || [])]))

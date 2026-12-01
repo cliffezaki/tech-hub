@@ -21,15 +21,18 @@ import { authorHref } from "@/lib/authors"
 import type { ArticleSection } from "@/lib/types"
 
 interface ArticleDetailPageProps {
+    edition?: import("@/lib/content").ArticleDetail
+    sources?: {name:string;title:string;url:string}[]
+    updated?: string
     section: ArticleSection
     slug: string
 }
 
 export async function ArticleDetailPage({
     section,
-    slug,
+    slug, edition, sources, updated,
 }: ArticleDetailPageProps) {
-    const article = await getArticleDetail(section, slug)
+    const article = edition || await getArticleDetail(section, slug)
 
     if (!article) {
         notFound()
@@ -41,11 +44,12 @@ export async function ArticleDetailPage({
     // Helps Google show the headline, author, and image in search results.
     const structuredData = {
         "@context": "https://schema.org",
-        "@type": article.demo ? "Article" : "NewsArticle",
+        "@type": edition || article.demo ? "Article" : "NewsArticle",
         headline: article.title,
         description: article.excerpt,
         image: article.imageUrl ? [article.imageUrl] : undefined,
         datePublished: article.publishedAt,
+        dateModified: updated || article.publishedAt,
         author: [{ "@type": article.demo ? "Organization" : "Person", name: article.author, url: `${getSiteUrl()}${authorHref(article.author)}` }],
         mainEntityOfPage: `${getSiteUrl()}${article.href}`,
     }
@@ -143,6 +147,7 @@ export async function ArticleDetailPage({
                     <div id="article-content" className="[&_h2]:scroll-mt-24 [&_h3]:scroll-mt-24"><Markdown content={article.content} /></div>
                     {!!article.tags?.length && <nav aria-label="Article topics" className="mt-8 flex flex-wrap gap-2">{article.tags.map(tag => <Link key={tag} href={`/topics/${topicSlug(tag)}`} className="rounded-full border px-3 py-1.5 text-sm hover:bg-muted">{tag}</Link>)}</nav>}
                     <AdSlot slot="article-bottom" />
+                    <>{sources && <details className="my-6 border-y py-4"><summary className="cursor-pointer font-semibold">Sources &amp; further reading</summary><ul className="mt-3 space-y-2">{sources.map(s=><li key={s.url}><a className="underline" href={s.url}>{s.name} — {s.title}</a></li>)}</ul></details>}</>
                     <ArticleLike articleId={article.id} />
                     <ArticleSharing title={article.title} url={`${getSiteUrl()}${article.href}`} image={article.imageUrl} />
                     <ArticleComments articleId={article.id} />

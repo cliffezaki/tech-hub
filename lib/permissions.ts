@@ -131,6 +131,11 @@ export const ADMIN_NAV = [
         permission: "menus.manage",
     },
     {
+        href: "/admin/everyday-explained",
+        label: "Everyday Explained",
+        permission: "homepage.manage",
+    },
+    {
         href: "/admin/homepage",
         label: "Homepage",
         permission: "homepage.manage",
@@ -146,3 +151,4 @@ export const ADMIN_NAV = [
         permission: "settings.manage",
     },
 ] as const
+

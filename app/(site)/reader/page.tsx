@@ -1,3 +1,4 @@
+import {readerEditions} from "@/lib/everyday"
 import { redirect } from "next/navigation"
 import { currentUser } from "@/lib/accounts"
 import { getAllArticleSummaries } from "@/lib/content"
@@ -6,5 +7,5 @@ export const metadata = { title: "Your reading list", robots: { index: false, fo
 export default async function ReaderPage() {
     const user = await currentUser()
     if (!user) redirect("/account")
-    return <ReaderDashboard name={user.name} articles={await getAllArticleSummaries()} />
+    return <ReaderDashboard name={user.name} articles={(await Promise.all([getAllArticleSummaries(),readerEditions()])).flat()} />
 }
