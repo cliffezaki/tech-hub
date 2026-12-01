@@ -43,5 +43,39 @@ async function save(id,body){const a=articles.find(a=>a.id===id);let plan=await 
  const plan=await placements.preparePlacements('new',{status:'published',pinnedAreas:[]},'news');const created=article('newest','2026-11-06');articles.push(created);plan.next.pins.newest=plan.next.pins.new;delete plan.next.pins.new;await placements.commitPlacements(plan,created);
  assert.equal(records.lastLead,'c'); // an explicit highlight still wins
  assert.deepEqual(shared.pinnedFirst([article('x','2026-11-01',{pinnedAreas:['news:latest']}),article('y','2026-11-02')],'news:latest').map(a=>a.id),['x','y']);
+
+ // Publishing an automatic lead must leave room for its relevant suggestions.
+ records=null;
+ articles=[
+  article('outgoing','2026-11-29'),
+  article('pinned','2026-11-28',{title:'Anthropic expands Claude access',tags:['AI Safety'],pinnedAreas:['news:latest']}),
+  article('gemini','2026-11-26',{title:'Google announces Gemini updates'}),
+  article('governance','2026-11-25',{section:'how-stuff-works',tags:[' ai safety ']}),
+  article('unrelated','2026-11-27',{title:'More broadband coverage'}),
+  article('draft-match','2026-11-28',{title:'Claude updates',status:'draft'}),
+ ];
+ const publishPlan=await placements.preparePlacements('new',{status:'published',pinnedAreas:[]},'news');
+ const newLead=article('anthropic','2026-11-30',{title:'Anthropic delays its next AI model',tags:['AI Safety']});
+ articles.push(newLead);
+ publishPlan.next.pins[newLead.id]=publishPlan.next.pins.new;
+ delete publishPlan.next.pins.new;
+ await placements.commitPlacements(publishPlan,newLead);
+ home=await content.getHomepageContent();
+ assert.equal(home.lead.id,newLead.id);
+ assert.equal(home.secondary[0].id,'outgoing');
+ assert.deepEqual(home.related.map(a=>a.id),['governance','gemini']);
+ assert.equal(home.latestNews[0].id,'pinned');
+ const homepageIds=[home.lead,...home.secondary,...home.related,...home.featured,...home.latestNews,...home.reviews].map(a=>a.id);
+ assert.equal(new Set(homepageIds).size,homepageIds.length);
+
+ // Sparse metadata falls back to the lead's section and never fills with unrelated sections.
+ records=null;
+ articles=[article('lead','2026-11-30'),article('also','2026-11-29'),article('news-fallback','2026-11-28'),
+  article('review','2026-11-27',{category:'Reviews',section:'reviews'})];
+ home=await content.getHomepageContent();
+ assert.deepEqual(home.related.map(a=>a.id),['news-fallback']);
+ articles=articles.filter(a=>a.id!=='news-fallback');
+ assert.deepEqual((await content.getHomepageContent()).related,[]);
+
  console.log('Placement tests passed: migration, replacement/confirmation, rotation, manual priority/unpinning, ordering, visibility, deduplication and stale confirmation.');
 })().catch(e=>{console.error(e);process.exit(1)});

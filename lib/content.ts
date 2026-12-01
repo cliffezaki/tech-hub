@@ -147,6 +147,31 @@ export interface HomepageContent {
     newsCount: number
 }
 
+const homepageTopics = [
+    /\b(?:phones?|smartphones?|iphone|android|xiaomi|galaxy)\b/i,
+    /\b(?:ai|artificial intelligence|anthropic|claude|gemini|chatgpt|openai|llms?)\b/i,
+]
+
+function selectHomepageRelated(lead: ArticleSummary, candidates: ArticleSummary[]): ArticleSummary[] {
+    const leadTags = new Set(lead.tags?.map(tag => tag.trim().toLowerCase()).filter(Boolean))
+    const leadCategory = lead.category.trim().toLowerCase()
+    const specificCategory = !["", "news", "reviews"].includes(leadCategory)
+    const leadTopics = homepageTopics.filter(topic => topic.test(`${lead.title} ${lead.excerpt}`))
+
+    return candidates.map(article => {
+        const sharedTags = new Set(article.tags?.map(tag => tag.trim().toLowerCase()).filter(tag => leadTags.has(tag)))
+        const sameCategory = specificCategory && article.category.trim().toLowerCase() === leadCategory
+        const sharedTopic = leadTopics.some(topic => topic.test(`${article.title} ${article.excerpt}`))
+        const sameSection = article.section === lead.section
+        const score = sharedTags.size * 8 + Number(sameCategory) * 3 + Number(sharedTopic) * 2 + Number(sameSection)
+        return { article, score }
+    })
+        .filter(({ score }) => score > 0)
+        .sort((a, b) => b.score - a.score)
+        .slice(0, 2)
+        .map(({ article }) => article)
+}
+
 export async function getHomepageContent(): Promise<HomepageContent> {
     const store = getStore()
     const [articles, settings] = await Promise.all([
@@ -166,6 +191,13 @@ export async function getHomepageContent(): Promise<HomepageContent> {
 
     secondary.forEach((article) => used.add(article.id))
 
+    // Reserve suggestions before filling the other homepage lists, honoring editorial pins.
+    const related = lead ? selectHomepageRelated(lead, summaries.filter(article =>
+        !used.has(article.id) && !article.featured &&
+        !article.pinnedAreas?.includes("homepage:reviews") && !article.pinnedAreas?.includes("news:latest")
+    )) : []
+    related.forEach(article => used.add(article.id))
+
     const reservedNews = new Set(summaries.filter(a => !used.has(a.id) && !a.featured && (a.section === "news" || (a.section === "tech-kenya" && a.category.toLowerCase() === "news"))).sort((a,b) => Number(b.section === "news") - Number(a.section === "news")).slice(0,5).map(a => a.id))
     const featureSeen = new Set(used)
     const featured = [...featuredAll, ...summaries.filter(a=>!reservedNews.has(a.id) && !a.pinnedAreas?.includes("homepage:reviews"))].filter(article => {
@@ -184,12 +216,6 @@ export async function getHomepageContent(): Promise<HomepageContent> {
     latestNews.forEach(article => used.add(article.id))
     const reviews = pinnedFirst(summaries.filter(a => a.section === "reviews" && !used.has(a.id)), "homepage:reviews").slice(0, 4)
     reviews.forEach(article => used.add(article.id))
-    const phoneCoverage = /\b(phone|phones|smartphone|iphone|android|xiaomi|galaxy)\b/i
-    const related = lead ? summaries.filter(article => !used.has(article.id) && (
-        article.tags?.some(tag => lead.tags?.includes(tag)) ||
-        (article.category === lead.category && !["News", "Reviews"].includes(article.category)) ||
-        (phoneCoverage.test(lead.title + " " + lead.excerpt) && phoneCoverage.test(article.title + " " + article.excerpt))
-    )).slice(0, 2) : []
 
     const sections = (Object.keys(SECTION_META) as ArticleSection[])
         .filter((section) => section !== "news")
