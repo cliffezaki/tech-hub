@@ -1,0 +1,58 @@
+const assert=require("node:assert/strict")
+const fs=require("node:fs")
+const vm=require("node:vm")
+const ts=require("typescript")
+const sample=require("../sample.json")
+const records=new Map()
+const storage={
+    platformReady:()=>true,
+    getRecord:async(c,id)=>records.get(c+id),
+    claim:async(c,id,value)=>{if(records.has(c+id))return false;records.set(c+id,value);return true},
+    saveRecord:async(c,id,value)=>records.set(c+id,value),
+    replaceRecord:async(c,id,old,next)=>{
+        assert.equal(records.get(c+id).recordVersion,old.recordVersion,"Stale editorial change")
+        const current={...next,recordVersion:old.recordVersion+1}
+        records.set(c+id,current)
+        return current
+    }
+}
+function load(file,imports){
+    const code=ts.transpileModule(fs.readFileSync(file,"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText
+    const mod={exports:{}}
+    vm.runInThisContext("(function(require,module,exports){"+code+"\n})")(name=>Object.hasOwn(imports,name)?imports[name]:require(name),mod,mod.exports)
+    return mod.exports
+}
+;(async()=>{
+    const auth=await import("../lib/everyday-auth.mjs")
+    const lib=load("lib/everyday.ts",{"server-only":{},"@/sample.json":sample,"@/lib/platform-store":storage})
+    const route=load("app/api/everyday-explained/route.ts",{"next/cache":{revalidatePath(){}},
+        "@/lib/accounts":{authorized:async()=>false},"@/lib/api":{requireAdmin:async()=>new Response(null,{status:403}),PRIVATE_RESPONSE_HEADERS:{}},
+        "@/lib/platform-store":storage,"@/lib/site":{},"@/lib/everyday-auth.mjs":auth,"@/lib/everyday":lib})
+    process.env.ADMIN_SESSION_SECRET="local-test-only"
+    async function post(input,signed=true){
+        const body=JSON.stringify(input)
+        return route.POST(new Request("https://example.test/api/everyday-explained",{method:"POST",body,headers:signed?auth.headers(process.env.ADMIN_SESSION_SECRET,body):{}}))
+    }
+    const initial=await lib.desk()
+    await lib.change(initial,{...initial,lastDay:"2000-01-01"})
+    assert.equal((await post({action:"start",mode:"daily"},false)).status,403)
+    const start=await (await post({action:"start",mode:"daily"})).json()
+    assert.equal((await (await post({action:"start",mode:"daily"})).json()).skip,true)
+    const newStory={...sample,slug:"second-edition",title:"Test edition"}
+    const finish={action:"finish",mode:"daily",...start,story:newStory}
+    assert.equal((await post({...finish,story:{...newStory,paragraphs:["short"]}})).status,400)
+    assert.equal((await lib.desk()).active,sample.slug)
+    assert.equal((await post(finish)).status,200)
+    const current=await lib.desk()
+    assert.equal(current.active,newStory.slug)
+    assert.equal((await lib.readStory(current.editions[1])).slug,sample.slug)
+    assert.equal((await post(finish)).status,409)
+    assert.equal((await lib.desk()).editions.length,2)
+    await lib.change(current,{...current,lastDay:"2000-01-01",paused:true})
+    assert.equal((await (await post({action:"start",mode:"daily"})).json()).skip,true)
+    const paused=await lib.desk()
+    await lib.change(paused,{...paused,paused:false,pinUntil:"2099-01-01"})
+    assert.equal((await (await post({action:"start",mode:"daily"})).json()).skip,true)
+    assert.equal((await lib.readerEditions()).length,2)
+    console.log("PASS: authorization, duplicate job, validation failure, rotation, archive, stale completion, pause, pin, reading-list catalog.")
+})().catch(e=>{console.error(e);process.exitCode=1})
