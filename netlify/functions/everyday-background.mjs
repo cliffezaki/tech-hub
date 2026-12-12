@@ -39,7 +39,7 @@ async function generateAndVerify(start, attempt) {
         `[everyday-background] Attempt ${attempt}/${MAX_ATTEMPTS}: drafting explainer (pillar ${pillarIndex + 1})`,
     )
     const previousTitles = start.titles
-    const evidence = await gather(false, { domain: pillar, previousTitles, date: start.date })
+    const evidence = await gather({ domain: pillar, previousTitles, date: start.date })
     const story = await writeJSON(false, draftInstructions, { evidence, previousTitles })
     attachSources(story, evidence)
     if (

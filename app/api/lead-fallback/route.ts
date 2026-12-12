@@ -1,4 +1,3 @@
-import { launchCorrection } from "@/lib/lead-correction"
 import { revalidatePath } from "next/cache"
 import { authorized } from "@/lib/accounts"
 import { PRIVATE_RESPONSE_HEADERS, requireAdmin } from "@/lib/api"
@@ -85,33 +84,6 @@ export async function POST(request: Request) {
         }
         const { articles, all, placements, state, evaluation, key } = await snapshot()
         if (input.action === "start") {
-            const original = articles.find((a) => a.id === state?.lastAutoArticleId)
-            const correction = original && launchCorrection(original)
-            if (original && correction && valid(process.env.ADMIN_SESSION_SECRET, request, raw)) {
-                const corrected = await getStore().updateArticle(original.id, correction)
-                if (!corrected || corrected.title !== correction.title)
-                    throw Error("Could not confirm corrected edition")
-                await saveRecord(COLLECTION, "state", {
-                    ...state,
-                    lastAutoTitle: corrected.title,
-                    lastCheckedAt,
-                })
-                revalidatePath("/news/" + original.slug)
-                revalidatePath("/news")
-                revalidatePath("/")
-                return json({
-                    verifyOnly: true,
-                    existingTitles: articles.map((a) => a.title),
-                    examples: articles
-                        .filter((a) => !a.id.startsWith("auto-lead-"))
-                        .slice(0, 3)
-                        .map((a) => ({
-                            title: a.title,
-                            excerpt: a.excerpt,
-                            opening: a.content.slice(0, 1200),
-                        })),
-                })
-            }
             if (!evaluation.due || (state?.retryAfter || 0) > now) {
                 await saveRecord(COLLECTION, "check", { lastCheckedAt, evaluation })
                 return json({ skip: true, evaluation })

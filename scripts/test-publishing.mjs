@@ -251,3 +251,41 @@ try {
 } finally {
     rmSync(temp, { recursive: true, force: true })
 }
+
+const { verifyNews } = await import("../lib/lead-evidence.mjs")
+const support = {
+    sources: refs.map((url, index) => ({
+        url,
+        publisher: String(index),
+        title: "Samsung glasses now available",
+        text: "The new eyewear launched today.",
+    })),
+}
+const checked = {
+    title: "Samsung glasses launch",
+    excerpt: "The new eyewear is here",
+    content: "Verified news",
+    quickFacts: [],
+    sources,
+}
+assert.doesNotThrow(() => verifyNews(checked, support))
+assert.throws(() => verifyNews({ ...checked, content: "Costs 8732 dollars" }, support), /Unverified number/)
+assert.throws(
+    () =>
+        verifyNews(checked, {
+            sources: [
+                support.sources[0],
+                {
+                    ...support.sources[1],
+                    title: "A miniature computer",
+                    text: "A laptop with an integrated battery.",
+                },
+            ],
+        }),
+    /Unrelated source/,
+)
+assert.throws(
+    () => verifyNews(checked, { sources: support.sources.map((s) => ({ ...s, publisher: "same" })) }),
+    /share a publisher/,
+)
+console.log("PASS: reject unrelated publisher coverage, unsupported numbers and common ownership")

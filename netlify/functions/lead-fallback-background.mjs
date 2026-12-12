@@ -89,14 +89,6 @@ async function leadFallbackBackground(request, context) {
             const draft = start.resume
                 ? undefined
                 : await generateVerifiedLead(start, topics[(attempt - 1) % topics.length])
-            if (start.verifyOnly) {
-                console.log(
-                    "[lead] Dry run passed after correction:",
-                    draft.title,
-                    draft.sources.map((s) => s.name),
-                )
-                return
-            }
             const result = await callApi("finish", { windowKey: start.windowKey, token: start.token, draft })
             if (result.skip) return console.log("[lead-fallback-background] Superseded by a newer lead")
             console.log(
@@ -112,7 +104,6 @@ async function leadFallbackBackground(request, context) {
     }
 
     const reason = String(lastError?.message || "Lead fallback failed").slice(0, 200)
-    if (start.verifyOnly) throw lastError
     await callApi("failed", { windowKey: start.windowKey, token: start.token, reason }).catch((e) =>
         console.error("[lead-fallback-background] Failed to record error", e.message),
     )
