@@ -26,4 +26,4 @@ async function everydaySchedule(_request, context) {
 
 export default everydaySchedule
 
-export const config = { schedule: "0 4 * * *" }
+export const config = { schedule: "0 4,7,10,13,16,19 * * *" }

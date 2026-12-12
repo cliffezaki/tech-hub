@@ -10,6 +10,7 @@ export interface LeadFallbackState {
     lastAutoTitle?: string
     lastCheckedAt?: string
     lastError?: string
+    retryAfter?: number
 }
 
 export interface LeadFallbackEvaluation {
@@ -39,17 +40,18 @@ export interface LeadFallbackDraft {
 }
 
 /**
- * Evaluates whether a qualifying editorial article has been published within the
+ * The caller supplies only the selected homepage lead. Ignore non-lead articles in the
  * last 72 hours (either manually or by the automatic fallback).
  */
 export function evaluateLeadFallbackStatus(
     articles: Pick<Article, "id" | "title" | "status" | "publishedAt" | "scheduledAt" | "demo">[],
     state: LeadFallbackState | null,
-    now = Date.now()
+    now = Date.now(),
+    promotedAt?: string
 ): LeadFallbackEvaluation {
     const qualifying = articles
         .filter((a) => !a.demo && articleVisible(a, now))
-        .map((a) => ({ article: a, ts: Date.parse(a.publishedAt) }))
+        .map((a) => ({ article: a, ts: Date.parse(a.status === "draft" && a.scheduledAt ? a.scheduledAt : a.publishedAt) }))
         .filter((item) => Number.isFinite(item.ts) && item.ts <= now)
         .sort((a, b) => b.ts - a.ts)
 
@@ -57,7 +59,8 @@ export function evaluateLeadFallbackStatus(
     const lastAutoTs = state?.lastAutoPublishedAt ? Date.parse(state.lastAutoPublishedAt) : 0
     const validAutoTs = Number.isFinite(lastAutoTs) && lastAutoTs <= now ? lastAutoTs : 0
 
-    const newestTs = Math.max(newestArticle?.ts || 0, validAutoTs)
+    const promotion = Date.parse(promotedAt || "")
+    const newestTs = Math.max(newestArticle?.ts || 0, validAutoTs, promotion <= now ? promotion : 0)
     if (!newestTs) {
         return {
             due: true,
@@ -94,6 +97,7 @@ export function validateLeadDraft(draft: LeadFallbackDraft) {
         throw new Error("Lead draft excerpt is required.")
     if (!["news", "tech-kenya"].includes(draft.section))
         throw new Error("Lead draft section must be news or tech-kenya.")
+    if (!Array.isArray(draft.tags) || !draft.tags.every(t => typeof t === "string")) throw Error("Missing tags")
     if (!draft.category?.trim()) throw new Error("Lead draft category is required.")
     const words = String(draft.content || "")
         .trim()

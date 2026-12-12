@@ -25,4 +25,4 @@ async function leadFallbackSchedule(_request, context) {
 }
 
 export default leadFallbackSchedule
-export const config = { schedule: "0 */6 * * *" }
+export const config = { schedule: "*/15 * * * *" }

@@ -4,9 +4,9 @@ import { getRecord, saveRecord, replaceRecord, platformReady } from "@/lib/platf
 import { legacyPlacements, PLACEMENTS, placementAllowed, placementLabel } from "@/lib/placements"
 import { articleVisible } from "@/lib/article-visibility"
 import type { Article } from "@/lib/types"
-export type PlacementState = {recordVersion?:number;pins:Record<string,string[]>;previousLead?:string;lastLead?:string}
+export type PlacementState = {recordVersion?:number;pins:Record<string,string[]>;previousLead?:string;lastLead?:string;leadPublishedAt?:string}
 export function chooseLead(articles:Article[],state:PlacementState) {
- const visible=articles.filter(articleVisible).sort((a,b)=>Date.parse(b.publishedAt)-Date.parse(a.publishedAt))
+ const visible=articles.filter(a=>articleVisible(a)).sort((a,b)=>Date.parse(b.publishedAt)-Date.parse(a.publishedAt))
  return visible.find(a=>state.pins[a.id]?.includes("homepage")) || visible.find(a=>state.pins[a.id]?.includes("homepage:featured")) || visible[0]
 }
 export async function readPlacements(articles?:Article[]):Promise<PlacementState> {
@@ -53,7 +53,16 @@ export async function commitPlacements(plan:Awaited<ReturnType<typeof preparePla
  const before=chooseLead(plan.articles,plan.previous)
  const after=chooseLead([...plan.articles.filter(a=>a.id!==article.id),article],plan.next)
  if(before && after && before.id!==after.id) plan.next.previousLead=before.id
- if(after) plan.next.lastLead=after.id
+ if(after) {
+  plan.next.lastLead=after.id
+  if (after.id === article.id && plan.next.pins[article.id]?.includes("homepage") &&
+      (before?.id !== article.id || !plan.previous.pins[article.id]?.includes("homepage"))) {
+   // Promoting an existing article counts as a new lead. Ordinary edits do not.
+   plan.next.leadPublishedAt = new Date().toISOString()
+  } else if (after.id !== plan.previous.lastLead) {
+   delete plan.next.leadPublishedAt
+  }
+ }
  const existing=await getRecord<PlacementState>("editorial","placements")
  if(existing) await replaceRecord("editorial","placements",plan.previous,plan.next)
  else await saveRecord("editorial","placements",plan.next,true)
