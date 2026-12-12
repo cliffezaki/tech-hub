@@ -218,7 +218,7 @@ export function ExplainerCollection({
 
             {/* 3. Topic Navigation & Editorial Highlights */}
             {(topics.length > 0 || explore.length > 0) && (
-                <section aria-label="Browse by topic" className="border-t border-border pt-10">
+                <section aria-label="Browse by topic" className="border-t border-border pt-10 has-[+section[data-across]]:mb-8!">
                     <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
                         <div>
                             <p className="kicker text-brand-red">Topics</p>
@@ -337,7 +337,7 @@ export function ExplainerCollection({
 
             {/* 6. Further reading from across Your Tech Hub (kept restrained at the foot) */}
             {!!discovery.length && (
-                <section aria-label="More from Your Tech Hub" className="border-t border-border pt-10">
+                <section data-across aria-label="More from Your Tech Hub">
                     <SectionHeading
                         title="Also across Your Tech Hub"
                         subtitle="Latest reporting and reviews from the newsroom"
@@ -386,7 +386,7 @@ export function ExplainerCollection({
                                             </>
                                         )}
                                     </div>
-                                    <h3 className="mt-1 font-serif text-base font-bold leading-snug">
+                                    <h3 className="mt-1 font-serif text-base font-medium leading-snug">
                                         <Link href={article.href} className="hover:underline">
                                             {article.title}
                                         </Link>

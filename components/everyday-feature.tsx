@@ -1,4 +1,4 @@
-import { EverydayPreview } from "@/components/everyday-preview"
+import { FittedPreview } from "@/components/everyday-preview"
 import Link from "next/link"
 import { HowItWorksDiagram } from "@/components/how-it-works-diagram"
 import { SafeImage } from "@/components/safe-image"
@@ -63,7 +63,7 @@ export async function EverydayFeature({
 
             <article className="border-t-2 border-brand-red border-b border-b-border bg-muted/25 px-5 py-6 sm:px-7 md:px-9 md:py-8">
                 <div className="grid items-start gap-7 lg:grid-cols-12 lg:gap-10">
-                    <div className={story.imageUrl ? "relative flex min-w-0 flex-col self-stretch lg:col-span-7" : "min-w-0 lg:col-span-10"}>
+                    <div data-preview-column className={story.imageUrl ? "relative flex min-w-0 flex-col self-stretch lg:col-span-7" : "min-w-0 lg:col-span-10"}>
                         <h2 className="font-serif text-2xl font-bold leading-[1.18] tracking-tight md:text-[1.95rem]">
                             <Link href={href} className="headline-link">
                                 {story.title}
@@ -78,9 +78,9 @@ export async function EverydayFeature({
                             <span>{readTime}</span>
                         </div>
 
-                        <EverydayPreview key={active.revision} paragraphs={previewParagraphs} />
+                        <FittedPreview key={active.revision} paragraphs={previewParagraphs} />
 
-                        <div className="mt-auto flex flex-wrap items-center gap-5 pt-6">
+                        <div className="mt-auto flex flex-wrap items-center gap-5 pt-3">
                             <Link
                                 href={href}
                                 className="group inline-flex items-center gap-1.5 border-b border-foreground pb-0.5 text-sm font-semibold text-foreground transition-colors hover:border-brand-red hover:text-brand-red"

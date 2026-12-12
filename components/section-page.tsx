@@ -12,12 +12,27 @@ import { SectionCollection } from "@/components/section-collection"
 import { TechKenyaPage } from "@/components/tech-kenya-page"
 import { classifyKenyaTopic } from "@/lib/kenya-topics"
 import { Button } from "@/components/ui/button"
-import { getSectionArticles, getPublishedPage, getAllArticleSummaries, getTickerArticles } from "@/lib/content"
+import { editorDocument } from "@/lib/legacy-document"
+import { publishedBody, getSectionArticles, getPublishedPage, getAllArticleSummaries, getTickerArticles } from "@/lib/content"
 import { Markdown } from "@/components/markdown"
 import { AdSlot } from "@/components/ad-slot"
 import { notFound } from "next/navigation"
 import { SECTION_META } from "@/lib/types"
 import type { ArticleSection } from "@/lib/types"
+
+async function leadParagraphs(id: string) {
+    const content = await publishedBody(id)
+    try {
+        return (editorDocument(content).content || [])
+            .filter(block => block.type === "paragraph")
+            .map(block => (block.content || []).map(node => node.type === "hardBreak" ? " " : node.text || "").join("").trim())
+            .filter(Boolean)
+    } catch {
+        // An unsupported legacy block should not take down the section.
+        console.warn("Using the saved Kenya excerpt for an unsupported article format", id)
+        return []
+    }
+}
 
 export async function SectionPage({ section }: { section: ArticleSection }) {
     const showTicker = section === "news" || section === "reviews" || section === "tech-kenya"
@@ -38,7 +53,11 @@ export async function SectionPage({ section }: { section: ArticleSection }) {
             ? [promotedPrevious, ...articles.filter((a) => a.id !== promotedPrevious.id)]
             : articles
     const discovery = published.filter(a => a.section === "news" || a.section === "reviews").slice(0, 7)
-    const kenyaStories = section === "tech-kenya" ? await kenyaFeed().catch(() => []) : []
+    const kenyaStories = section === "tech-kenya"
+        ? (await kenyaFeed().catch(() => [])).map(({ id, headline, summary, publishedAt, paragraphs }) =>
+              ({ id, headline, summary, publishedAt, paragraphs }))
+        : []
+    const heroParagraphs = section === "tech-kenya" && articles[0] ? await leadParagraphs(articles[0].id) : []
     const smartphoneExtras =
         section === "tech-kenya"
             ? published
@@ -87,7 +106,7 @@ export async function SectionPage({ section }: { section: ArticleSection }) {
                     </Link>
                 </div>
             ) : (
-                section === "how-stuff-works" ? <ExplainerCollection articles={explainerArticles} discovery={discovery} published={published} daily={<EverydayFeature primaryHeading />} /> : section === "tech-kenya" ? <TechKenyaPage articles={articles} kenyaStories={kenyaStories} smartphoneExtras={smartphoneExtras} subtitle={page.excerpt || meta.subtitle} /> : section === "how-to" ? <ArticleCollection articles={articles} leadLayout /> : section === "reviews" ? <ReviewCollection articles={articles} /> : <SectionCollection kenyaStories={kenyaStories} articles={articles} section={section} />
+                section === "how-stuff-works" ? <ExplainerCollection articles={explainerArticles} discovery={discovery} published={published} daily={<EverydayFeature primaryHeading />} /> : section === "tech-kenya" ? <TechKenyaPage heroParagraphs={heroParagraphs} articles={articles} kenyaStories={kenyaStories} smartphoneExtras={smartphoneExtras} subtitle={page.excerpt || meta.subtitle} /> : section === "how-to" ? <ArticleCollection articles={articles} leadLayout /> : section === "reviews" ? <ReviewCollection articles={articles} /> : <SectionCollection kenyaStories={kenyaStories} articles={articles} section={section} />
             )}
         </div>
         </>

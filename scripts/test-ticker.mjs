@@ -20,6 +20,8 @@ const exports = {}
 class Clock extends Date { static now() { return now } }
 const imports = {
     "server-only": {}, react: { cache: fn => fn },
+    "@/lib/placement-store": { readPlacements: async () => ({}), withPlacements: article => article },
+    "@/lib/placements": { pinnedFirst: articles => articles },
     "@/lib/article-visibility": { articleVisible: a => a.status === "published" },
     "@/lib/store": { getStore: () => ({ listArticles: async () => articles }) },
     "@/lib/builtin-pages": {}, "@/lib/types": {},

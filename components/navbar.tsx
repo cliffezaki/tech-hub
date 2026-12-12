@@ -159,7 +159,7 @@ export function Navbar({ siteName = "Tech Hub", identity }: { siteName?: string;
                                             : "whitespace-nowrap text-sm font-medium text-muted-foreground hover:text-foreground"
                                     }
                                 >
-                                    {i.href === "/tech-kenya" ? "Tech Kenya" : i.name}
+                                    {i.href === "/tech-kenya" ? "Kenya" : i.name}
                                 </Link>
                             ))}
                     </nav>
@@ -216,11 +216,11 @@ export function Navbar({ siteName = "Tech Hub", identity }: { siteName?: string;
                                         key={i.id}
                                         onClick={() => setClosing(true)}
                                     >
-                                        {i.href === "/tech-kenya" ? "Tech Kenya" : i.name}
+                                        {i.href === "/tech-kenya" ? "Kenya" : i.name}
                                     </Link>
                                 ))}
                             {items.some(i => !i.hidden && secondary.has(i.href)) && <details ref={more} className="border-b" onPointerLeave={e=>{if(e.pointerType==="mouse" && !pinned.current)e.currentTarget.open=false}} onPointerEnter={event => { if (event.pointerType === "mouse") event.currentTarget.open = true }}>
-                                <summary onClick={e=>{e.preventDefault();pinned.current=!pinned.current;if(more.current)more.current.open=pinned.current}} className="cursor-pointer py-3 text-lg font-semibold">More</summary>
+                                <summary onClick={e=>{e.preventDefault();pinned.current=!pinned.current;if(more.current)more.current.open=pinned.current}} className="block cursor-pointer list-none py-3 text-lg font-semibold [&::-webkit-details-marker]:hidden">More <span aria-hidden="true">…</span></summary>
                                 <div className="grid pb-3 pl-4">{items.filter(i => !i.hidden && secondary.has(i.href)).map(i => <Link key={i.id} href={i.href} className="py-2 hover:underline" onClick={() => setClosing(true)}>{i.name}</Link>)}</div>
                             </details>}
                             {signedIn ? <details className="mt-5">
@@ -230,7 +230,7 @@ export function Navbar({ siteName = "Tech Hub", identity }: { siteName?: string;
                                     {signedIn && <Link href="/reader" className="py-3" onClick={() => setClosing(true)}>Reading List</Link>}
                                     {staff && <Link href="/admin" className="py-3" onClick={() => setClosing(true)}>Publishing Dashboard</Link>}
                                 </div>
-                            </details> : <div className="mt-5 flex items-center gap-2 font-semibold text-brand-red"><a className="py-3" href="/account">Log In</a></div>}
+                            </details> : <div className="mt-5 flex items-center gap-2 font-semibold text-brand-red"><Link className="py-3" href="/account" prefetch={false} onClick={() => setClosing(true)}>Log In</Link></div>}
                         </nav>
                     </div>
                 </div>

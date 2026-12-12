@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react"
 import Link from "next/link"
+import { FittedPreview } from "@/components/everyday-preview"
 import { ArticleCard } from "@/components/article-card"
 import { SafeImage } from "@/components/safe-image"
 import { formatDate } from "@/lib/format"
@@ -27,6 +28,7 @@ const SMARTPHONE_BRANDS = [
 ]
 
 interface TechKenyaPageProps {
+    heroParagraphs: string[]
     articles: ArticleSummary[]
     kenyaStories: KenyaStory[]
     smartphoneExtras?: ArticleSummary[]
@@ -35,6 +37,7 @@ interface TechKenyaPageProps {
 
 export function TechKenyaPage({
     articles,
+    heroParagraphs,
     kenyaStories,
     smartphoneExtras = [],
     subtitle,
@@ -117,8 +120,8 @@ export function TechKenyaPage({
             {hero && (
                 <section aria-label="Featured Tech Kenya story">
                     <div className="grid items-start gap-8 lg:grid-cols-12 lg:gap-10">
-                        <article className="min-w-0 lg:col-span-8">
-                            <Link href={hero.href} className="group block">
+                        <article data-preview-column className="relative flex min-w-0 flex-col self-stretch lg:col-span-8">
+                            <Link href={hero.href} className="group flex flex-1 flex-col">
                                 <div className="relative aspect-[16/10] overflow-hidden rounded-lg bg-muted">
                                     {hero.imageUrl && (
                                         <SafeImage
@@ -131,7 +134,7 @@ export function TechKenyaPage({
                                         />
                                     )}
                                 </div>
-                                <div className="mt-5">
+                                <div className="mt-5 flex flex-1 flex-col">
                                     <div className="flex flex-wrap items-center gap-2.5 text-xs">
                                         <span className="kicker text-brand-red">
                                             {topicLabelFor(
@@ -155,10 +158,13 @@ export function TechKenyaPage({
                                     >
                                         <span className="headline-link">{hero.title}</span>
                                     </h2>
-                                    <p className="mt-3 max-w-2xl text-base leading-relaxed text-muted-foreground">
-                                        {hero.excerpt}
-                                    </p>
-                                    <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
+                                    <FittedPreview
+                                        key={hero.id}
+                                        paragraphs={heroParagraphs}
+                                        fallback={hero.excerpt}
+                                        className="mt-3 max-w-2xl space-y-3 text-base leading-relaxed text-muted-foreground"
+                                    />
+                                    <div className="mt-auto flex flex-wrap items-center justify-between gap-4 pt-3">
                                         <p className="text-xs text-muted-foreground sm:text-sm">
                                             <span className="font-medium text-foreground/80">
                                                 {hero.author}
@@ -277,7 +283,7 @@ export function TechKenyaPage({
                                             </>
                                         )}
                                     </div>
-                                    <h3 className="mt-1.5 font-serif text-lg font-bold leading-snug md:text-xl">
+                                    <h3 className="mt-1.5 font-serif text-[1.1875rem] font-bold leading-[1.35] md:text-[1.3125rem]">
                                         <button
                                             type="button"
                                             aria-haspopup="dialog"
@@ -287,7 +293,7 @@ export function TechKenyaPage({
                                             {item.headline}
                                         </button>
                                     </h3>
-                                    <p className="mt-2 line-clamp-3 text-sm leading-relaxed text-muted-foreground">
+                                    <p className="mt-2 line-clamp-3 text-[0.9375rem] leading-[1.6] text-muted-foreground">
                                         {item.summary}
                                     </p>
                                     <button
@@ -349,27 +355,6 @@ export function TechKenyaPage({
                                         <p key={i}>{p}</p>
                                     ))}
                                 </div>
-                                {activeBriefing.sources && activeBriefing.sources.length > 0 && (
-                                    <footer className="mx-auto mt-8 max-w-[68ch] border-t border-border pt-4">
-                                        <p className="kicker text-muted-foreground">
-                                            Verified sources
-                                        </p>
-                                        <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1.5 text-sm">
-                                            {activeBriefing.sources.map((src, idx) => (
-                                                <li key={`${src.url}-${idx}`}>
-                                                    <a
-                                                        href={src.url}
-                                                        target="_blank"
-                                                        rel="noopener noreferrer"
-                                                        className="font-medium text-brand-red hover:underline"
-                                                    >
-                                                        {src.name} ↗
-                                                    </a>
-                                                </li>
-                                            ))}
-                                        </ul>
-                                    </footer>
-                                )}
                             </div>
                         )}
                     </dialog>

@@ -82,6 +82,11 @@ export async function getSectionArticles(
     return (hero ? [hero,...ordered.filter(a=>a.id!==hero.id)] : ordered).map(toSummary)
 }
 
+// Reuse the published snapshot that determined the section lead, including pin overrides.
+export async function publishedBody(id: string): Promise<string> {
+    return (await getPublishedArticles()).find(article => article.id === id)?.content || ""
+}
+
 export async function getLatestArticles(limit = 12): Promise<ArticleSummary[]> {
     const articles = await getPublishedArticles()
     return articles.slice(0, limit).map(toSummary)
