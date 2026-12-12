@@ -9,12 +9,18 @@ export default async function proxy(request: NextRequest) {
     )
         return NextResponse.redirect(new URL("/account", request.url))
     if (["POST", "PUT", "PATCH", "DELETE"].includes(request.method)) {
-        const origin = request.headers.get("origin")
-        if (!originMatches(origin, request.headers.get("host")))
-            return NextResponse.json(
-                { error: "Request origin is not allowed." },
-                { status: 403 }
-            )
+        const isSignedInternalWorker =
+            ["/api/everyday-explained", "/api/lead-fallback"].includes(request.nextUrl.pathname) &&
+            Boolean(request.headers.get("x-edition-time")) &&
+            Boolean(request.headers.get("x-edition-mac"))
+        if (!isSignedInternalWorker) {
+            const origin = request.headers.get("origin")
+            if (!originMatches(origin, request.headers.get("host")))
+                return NextResponse.json(
+                    { error: "Request origin is not allowed." },
+                    { status: 403 }
+                )
+        }
     }
     return NextResponse.next()
 }

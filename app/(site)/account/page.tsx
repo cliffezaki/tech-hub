@@ -1,9 +1,20 @@
 "use client"
 import { useEffect, useState } from "react"
 import { PasswordField } from "@/components/password-field"
+import { SocialAuthButtons } from "@/components/social-auth-buttons"
 import type { User } from "@/lib/permissions"
 import { AccountSettings } from "./account-settings"
 import styles from "./account.module.css"
+
+const SOCIAL_MESSAGES: Record<string, string> = {
+    link: "An account with this email already exists. Sign in with your password first, then connect this provider in your account settings.",
+    conflict: "That social account is already linked to a different email address.",
+    cancelled: "Sign-in was cancelled. You can try again or continue with email below.",
+    unverified: "Your provider account needs a verified email address before signing in.",
+    unavailable: "This sign-in provider is currently unavailable. You can continue with email below.",
+    connected: "Your social sign-in provider has been connected to your account.",
+    failed: "Social sign-in could not be completed. Please try again or continue with email.",
+}
 export default function AccountPage() {
     const [user, setUser] = useState<Omit<User, "passwordHash"> | null>(null)
     const [verification, setVerification] = useState<{challenge: string; expiresAt: number; resendAt: number} | null>(null)
@@ -30,7 +41,10 @@ export default function AccountPage() {
         } catch (error) { setMessage((error as Error).name === "TimeoutError" ? "Email delivery is taking longer than expected. Check your inbox before retrying." : (error as Error).message) }
         finally { setBusy(false) }
     }
-    const [providers,setProviders] = useState<string[]>([])
+    const [providers, setProviders] = useState<string[]>([])
+    const [providersLoaded, setProvidersLoaded] = useState(false)
+    const [linkedProviders, setLinkedProviders] = useState<string[]>([])
+    const [nextPath, setNextPath] = useState<string | undefined>(undefined)
     const [staff, setStaff] = useState(false)
     const [mode, setMode] = useState("login")
     const [message, setMessage] = useState("")
@@ -45,16 +59,26 @@ export default function AccountPage() {
     }
     useEffect(() => {
         const params = new URLSearchParams(location.hash.slice(1))
-        const social = new URLSearchParams(location.search).get("social")
-        if (social) setMessage(social === "link" ? "Sign in with your existing password, then connect this provider in your account." : social === "unavailable" ? "This sign-in provider is currently unavailable. You can continue with email." : "Social sign-in could not be completed. Please try again.")
-        if (new URLSearchParams(location.search).get("mode") === "register") setMode("register")
-        fetch("/api/auth/social/providers",{cache:"no-store"}).then(r=>r.json()).then(d=>setProviders(Array.isArray(d.providers)?d.providers:[])).catch(()=>{})
+        const searchParams = new URLSearchParams(location.search)
+        const social = searchParams.get("social")
+        if (social) {
+            setMessage(SOCIAL_MESSAGES[social] || SOCIAL_MESSAGES.failed)
+        }
+        const requestedNext = searchParams.get("next")
+        if (requestedNext && requestedNext.startsWith("/") && !requestedNext.startsWith("//")) {
+            setNextPath(requestedNext)
+        }
+        if (searchParams.get("mode") === "register") setMode("register")
+        fetch("/api/auth/social/providers", { cache: "no-store" })
+            .then((r) => r.json())
+            .then((d) => setProviders(Array.isArray(d.providers) ? d.providers : []))
+            .catch(() => {})
+            .finally(() => setProvidersLoaded(true))
         const newsletter = params.get("newsletter")
         const verify = params.get("verify") || newsletter
         const token = verify || params.get("reset")
         if (token) {
             // Read and immediately remove the email token from the browser fragment.
-            // eslint-disable-next-line react-hooks/set-state-in-effect
             setResetToken(token)
             setMode(newsletter ? "verify-newsletter" : verify ? "verify" : "reset")
             history.replaceState(null, "", location.pathname + location.search)
@@ -63,6 +87,7 @@ export default function AccountPage() {
             .then((r) => r.json())
             .then((d) => {
                 setUser(token ? null : d.user)
+                setLinkedProviders(Array.isArray(d.linkedProviders) ? d.linkedProviders : [])
                 setStaff(d.permissions?.length > 0)
                 setReady(true)
                 if (!d.configured)
@@ -129,10 +154,48 @@ export default function AccountPage() {
             setBusy(false)
         }
     }
-    const socialLinks = <div className="my-4 grid gap-2 sm:grid-cols-2">
-        {["google","apple"].map(provider => !providers.includes(provider) ? <button type="button" disabled key={provider} className="rounded-lg border p-3 text-muted-foreground">Continue with {provider === "google" ? "Google" : "Apple"} <small>(unavailable)</small></button> : <a className="rounded-lg border bg-card px-4 py-3 text-center font-semibold hover:bg-muted" key={provider} href={"/api/auth/social/"+provider}>{user ? "Connect" : "Continue with"} {provider === "google" ? "Google" : "Apple"}</a>)}
-    </div>
-    if (user) return <><AccountSettings user={user} staff={staff} onSaved={setUser} onLogout={()=>{setUser(null);setStaff(false);changeMode("login");window.dispatchEvent(new Event("account-changed"))}} />{socialLinks}{message && <p role="status">{message}</p>}</>
+    const socialLinks = (
+        <SocialAuthButtons
+            providers={providers}
+            linkedProviders={linkedProviders}
+            signedIn={Boolean(user)}
+            nextPath={nextPath}
+            disabled={busy}
+            loadingProviders={!providersLoaded}
+        />
+    )
+    if (user) {
+        return (
+            <>
+                <AccountSettings
+                    user={user}
+                    staff={staff}
+                    onSaved={setUser}
+                    onLogout={() => {
+                        setUser(null)
+                        setLinkedProviders([])
+                        setStaff(false)
+                        changeMode("login")
+                        window.dispatchEvent(new Event("account-changed"))
+                    }}
+                />
+                <div className={`${styles.account} ${styles.settings}`} style={{ paddingTop: 0 }}>
+                    <section className={styles.section} aria-label="Connected sign-in methods">
+                        <h2>Sign-in methods</h2>
+                        <p className={styles.help} style={{ marginTop: "0.35rem" }}>
+                            Connect Google or X to sign in quickly without entering your password.
+                        </p>
+                        {socialLinks}
+                        {message && (
+                            <p className={styles.feedback} role="status" style={{ marginTop: "0.75rem" }}>
+                                {message}
+                            </p>
+                        )}
+                    </section>
+                </div>
+            </>
+        )
+    }
     return (
         <div className={styles.account}>
             <p className="kicker text-brand-red">Your Tech Hub</p>

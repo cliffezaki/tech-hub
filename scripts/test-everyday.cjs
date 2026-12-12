@@ -9,6 +9,7 @@ const storage={
     getRecord:async(c,id)=>records.get(c+id),
     claim:async(c,id,value)=>{if(records.has(c+id))return false;records.set(c+id,value);return true},
     saveRecord:async(c,id,value)=>records.set(c+id,value),
+    deleteRecord:async(c,id)=>records.delete(c+id),
     replaceRecord:async(c,id,old,next)=>{
         assert.equal(records.get(c+id).recordVersion,old.recordVersion,"Stale editorial change")
         const current={...next,recordVersion:old.recordVersion+1}
@@ -25,7 +26,8 @@ function load(file,imports){
 ;(async()=>{
     const auth=await import("../lib/everyday-auth.mjs")
     const lib=load("lib/everyday.ts",{"server-only":{},"@/sample.json":sample,"@/lib/platform-store":storage})
-    const route=load("app/api/everyday-explained/route.ts",{"next/cache":{revalidatePath(){}},
+    const revalidated=[]
+    const route=load("app/api/everyday-explained/route.ts",{"next/cache":{revalidatePath(p){revalidated.push(p)}},
         "@/lib/accounts":{authorized:async()=>false},"@/lib/api":{requireAdmin:async()=>new Response(null,{status:403}),PRIVATE_RESPONSE_HEADERS:{}},
         "@/lib/platform-store":storage,"@/lib/site":{},"@/lib/everyday-auth.mjs":auth,"@/lib/everyday":lib})
     process.env.ADMIN_SESSION_SECRET="local-test-only"
@@ -43,6 +45,8 @@ function load(file,imports){
     assert.equal((await post({...finish,story:{...newStory,paragraphs:["short"]}})).status,400)
     assert.equal((await lib.desk()).active,sample.slug)
     assert.equal((await post(finish)).status,200)
+    assert(revalidated.includes("/"),"Homepage must be revalidated after publishing Everyday Explained")
+    assert(revalidated.includes("/how-stuff-works"),"How Stuff Works must be revalidated")
     const current=await lib.desk()
     assert.equal(current.active,newStory.slug)
     assert.equal((await lib.readStory(current.editions[1])).slug,sample.slug)
@@ -54,5 +58,14 @@ function load(file,imports){
     await lib.change(paused,{...paused,paused:false,pinUntil:"2099-01-01"})
     assert.equal((await (await post({action:"start",mode:"daily"})).json()).skip,true)
     assert.equal((await lib.readerEditions()).length,2)
-    console.log("PASS: authorization, duplicate job, validation failure, rotation, archive, stale completion, pause, pin, reading-list catalog.")
+    // Failed daily run releases the day lock so a retry can succeed.
+    const latestDesk=await lib.desk()
+    await lib.change(latestDesk,{...latestDesk,lastDay:"2000-01-01",paused:false,pinUntil:""})
+    records.delete("everydayjob-"+lib.today())
+    const retryStart=await (await post({action:"start",mode:"daily"})).json()
+    assert.equal(retryStart.skip,undefined)
+    assert.equal((await post({action:"failed",mode:"daily",reason:"Transient error"})).status,200)
+    const afterFailStart=await (await post({action:"start",mode:"daily"})).json()
+    assert.equal(afterFailStart.skip,undefined,"Daily lock should be released after failure")
+    console.log("PASS: authorization, duplicate job, validation failure, rotation, archive, homepage revalidation, failure lock release, stale completion, pause, pin, reading-list catalog.")
 })().catch(e=>{console.error(e);process.exitCode=1})

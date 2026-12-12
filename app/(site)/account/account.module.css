@@ -128,3 +128,97 @@
 .spinner { display: inline-block; width: 1em; height: 1em; margin-right: .5em; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; vertical-align: middle; animation: account-spin .8s linear infinite; }
 @keyframes account-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
+
+.socialBlock {
+    margin-top: 1.5rem;
+}
+
+.socialGrid {
+    display: grid;
+    gap: .75rem;
+}
+
+.socialButton {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: .625rem;
+    width: 100%;
+    min-height: 2.875rem;
+    padding: .625rem 1rem;
+    border: 1px solid hsl(var(--border));
+    border-radius: .5rem;
+    font-size: .9375rem;
+    font-weight: 500;
+    line-height: 1.25;
+    transition: background-color .15s ease, border-color .15s ease, opacity .15s ease;
+}
+
+.socialGoogle {
+    background: hsl(var(--card));
+    color: hsl(var(--foreground));
+    cursor: pointer;
+}
+
+.socialGoogle:hover:not(:disabled) {
+    background: hsl(var(--accent));
+    border-color: hsl(var(--foreground) / .28);
+}
+
+.socialX {
+    background: hsl(var(--foreground));
+    color: hsl(var(--background));
+    border-color: hsl(var(--foreground));
+    cursor: pointer;
+}
+
+.socialX:hover:not(:disabled) {
+    opacity: .88;
+}
+
+.socialButton:disabled {
+    cursor: not-allowed;
+}
+
+.socialUnavailable {
+    background: hsl(var(--muted) / .55);
+    color: hsl(var(--muted-foreground));
+    border-style: dashed;
+    opacity: .78;
+}
+
+.socialConnected {
+    background: hsl(var(--muted) / .6);
+    color: hsl(var(--foreground));
+    border-color: hsl(var(--border));
+}
+
+.socialText {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    text-align: left;
+}
+
+.socialMeta {
+    font-size: .72rem;
+    font-weight: 400;
+    color: hsl(var(--muted-foreground));
+}
+
+.socialDivider {
+    display: flex;
+    align-items: center;
+    gap: .875rem;
+    margin-top: 1.5rem;
+    color: hsl(var(--muted-foreground));
+    font-size: .8125rem;
+}
+
+.socialDivider::before,
+.socialDivider::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: hsl(var(--border));
+}

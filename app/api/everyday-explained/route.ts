@@ -2,7 +2,7 @@ import {randomUUID} from "node:crypto"
 import {revalidatePath} from "next/cache"
 import {authorized} from "@/lib/accounts"
 import {requireAdmin,PRIVATE_RESPONSE_HEADERS} from "@/lib/api"
-import {claim,getRecord,saveRecord} from "@/lib/platform-store"
+import {claim,deleteRecord,getRecord,saveRecord} from "@/lib/platform-store"
 import {getSiteUrl} from "@/lib/site"
 import {headers,valid} from "@/lib/everyday-auth.mjs"
 import {desk,change,publish,readStory,today,editionPath,validate,type Story} from "@/lib/everyday"
@@ -11,6 +11,7 @@ export const dynamic="force-dynamic"
 const json=(data:unknown,status=200)=>Response.json(data,{status,headers:PRIVATE_RESPONSE_HEADERS})
 const collection="everyday"
 function refresh(slug:string){
+    revalidatePath("/")
     revalidatePath("/how-stuff-works")
     revalidatePath("/how-stuff-works/everyday-explained")
     revalidatePath(editionPath(slug))
@@ -39,7 +40,11 @@ export async function POST(request:Request){
                 await status("Research in progress")
                 return json({date:day,version:state.recordVersion,titles:state.editions.map(e=>e.title)})
             }
-            if(input.action==="failed"){await status(input.reason);return json({ok:true})}
+            if(input.action==="failed"){
+                if(daily) await deleteRecord(collection,"job-"+day).catch(()=>{})
+                await status(input.reason || "Daily generation failed")
+                return json({ok:true})
+            }
             if(input.action!=="finish")return json({error:"Unknown worker action"},400)
             validate(input.story)
             if(state.recordVersion!==input.version || day!==input.date)return json({error:"Editorial state changed"},409)

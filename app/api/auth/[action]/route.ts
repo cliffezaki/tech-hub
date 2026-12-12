@@ -29,14 +29,18 @@ import { contactNetworkKey } from "@/lib/contact-guard"
 import { requestVerification, verifyAccount, verifyAccountCode, resendVerification } from "@/lib/email-verification"
 export async function GET() {
     const user = platformReady() ? await currentUser() : null
+    let linkedProviders: string[] = []
     if (user) {
         const subscription = await getRecord<{active?:boolean}>("subscriptions",emailId(user.email))
         if(subscription) user.subscribed = subscription.active !== false
+        const socialLinks = await getRecord<{providers?:string[]}>("social-links", user.id).catch(() => null)
+        if (Array.isArray(socialLinks?.providers)) linkedProviders = socialLinks.providers
     }
     return NextResponse.json(
         {
             user: user ? safeUser(user) : null,
             permissions: user ? await userPermissions(user) : [],
+            linkedProviders,
             configured: platformReady() && isAuthConfigured(),
             resetConfigured: resetConfigured(),
         },

@@ -14,6 +14,9 @@ import { Button } from "@/components/ui/button"
 import { getHomepageContent } from "@/lib/content"
 import { formatDate } from "@/lib/format"
 import { AdSlot } from "@/components/ad-slot"
+import { HomepageExplainers } from "@/components/homepage-explainers"
+
+export const revalidate = 3600
 
 export default async function Home() {
     const {
@@ -21,7 +24,8 @@ export default async function Home() {
         lead,
         secondary,
         featured,
-        related, latestNews,
+        related,
+        latestNews,
         sections,
         newsCount,
         ticker,
@@ -124,12 +128,34 @@ export default async function Home() {
                                 </section>
                             )}
                             {related.length > 0 && (
-                                <section aria-label="Beyond the Headlines" className="mt-5 hidden border-t pt-3 lg:block">
+                                <section
+                                    aria-label="Beyond the Headlines"
+                                    className="beyond-headlines mt-6 border-t border-border pt-4"
+                                >
                                     <h2 className="kicker">Beyond the Headlines</h2>
-                                    <div className={related.length > 1 ? "mt-2 grid grid-cols-2 gap-6 divide-x" : "mt-2"}>
-                                        {related.map(article => (
-                                            <Link key={article.id} href={article.href} className="font-serif leading-snug hover:underline even:pl-6">
-                                                {article.title} <span aria-hidden="true">↗</span>
+                                    <div
+                                        className={
+                                            related.length > 1
+                                                ? "beyond-headlines-grid mt-2 grid grid-cols-1 sm:grid-cols-2"
+                                                : "mt-2"
+                                        }
+                                    >
+                                        {related.map((article) => (
+                                            <Link
+                                                key={article.id}
+                                                href={article.href}
+                                                className="group block py-3 font-serif text-[0.98rem] leading-snug text-foreground transition-colors hover:text-brand-red focus-visible:underline"
+                                            >
+                                                <span className="group-hover:underline">
+                                                    {article.title}
+                                                </span>
+                                                {"\u00A0"}
+                                                <span
+                                                    aria-hidden="true"
+                                                    className="inline-block whitespace-nowrap text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-brand-red"
+                                                >
+                                                    ↗
+                                                </span>
                                             </Link>
                                         ))}
                                     </div>
@@ -166,6 +192,9 @@ export default async function Home() {
             )}
 
             {reviews.length > 0 && <section className="site-container pb-12 md:pb-16" aria-label="Reviews"><SectionHeading title="Reviews" href="/reviews" linkLabel="View All Reviews" /><div data-title-section="reviews"><ReviewStrip articles={reviews} /></div></section>}
+
+            {/* Everyday Explained (latest daily explainer only; no competing duplicate) */}
+            <HomepageExplainers />
 
             {/* The main news feed */}
             {latestNews.length > 0 && (

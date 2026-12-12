@@ -461,6 +461,17 @@
  .explainer-links a:nth-child(even){padding-left:1rem;border-left:1px solid hsl(var(--border))}
 }
 
+.beyond-headlines-grid a {border-top:1px solid hsl(var(--border) / 0.8)}
+.beyond-headlines-grid a:first-child {border-top:0}
+@media(min-width:640px){
+ .beyond-headlines-grid a:nth-child(2) {border-top:0}
+ .beyond-headlines-grid a:nth-child(odd) {padding-right:1.5rem}
+ .beyond-headlines-grid a:nth-child(even) {padding-left:1.5rem;border-left:1px solid hsl(var(--border) / 0.8)}
+}
+@media(max-width:1023px){
+ .home-lead .beyond-headlines {order:4;margin-top:0.5rem}
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .editorial-briefing[open] { animation: editorial-open 180ms ease-out; }
   @keyframes editorial-open {

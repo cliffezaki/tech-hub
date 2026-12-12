@@ -23,6 +23,24 @@
       "url": "https://www.listeninc.com/wp/media/2025/08/AES-Headphone-Conf-2025_ANC-Headphone-Distortion.pdf"
     }
   ],
+  "steps": [
+    {
+      "label": "Outside noise",
+      "detail": "Steady low-frequency rumbles from train engines or fans arrive at the ear cup as repeating waves of rising and falling air pressure."
+    },
+    {
+      "label": "Microphone detects sound",
+      "detail": "Tiny microphones outside and inside the ear cup continuously sample incoming noise and measure what still leaks past the cushion."
+    },
+    {
+      "label": "Processor builds opposite wave",
+      "detail": "Onboard electronics calculate an inverted pressure signal—producing a dip at the exact instant the outside noise creates a rise."
+    },
+    {
+      "label": "Speaker cancels the rumble",
+      "detail": "When the original wave and opposite wave meet inside the ear cup, destructive interference flattens the pressure change before your ear detects it."
+    }
+  ],
   "paragraphs": [
     "Switch on noise cancellation halfway through a train journey, before you start a song. The low rumble beneath your seat seems to retreat. Someone across the aisle can still ask whether the next stop is theirs. Both sounds reach the same pair of headphones, yet one has become much harder to hear. Part of the explanation lies in what the headphones can do with the air trapped between each speaker and your ear.",
     "Sound travels as a succession of small changes in air pressure. Think of one low, steady note. At your ear, the pressure rises a little, falls a little and repeats. A headphone speaker can make pressure changes of its own. If it produces a dip at just the moment the outside sound produces a rise, the two changes add together. Match their sizes closely enough and the combined pressure barely shifts. Your ear has much less of that note to detect.",

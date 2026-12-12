@@ -135,6 +135,10 @@ export interface HomepageContent {
     featured: ArticleSummary[]
     related: ArticleSummary[]
     latestNews: ArticleSummary[]
+    howStuffWorks: {
+        hero: ArticleSummary | null
+        related: ArticleSummary[]
+    }
     sections: {
         section: ArticleSection
         label: string
@@ -147,29 +151,108 @@ export interface HomepageContent {
     newsCount: number
 }
 
-const homepageTopics = [
-    /\b(?:phones?|smartphones?|iphone|android|xiaomi|galaxy)\b/i,
-    /\b(?:ai|artificial intelligence|anthropic|claude|gemini|chatgpt|openai|llms?)\b/i,
-]
+function publishedTimestamp(article: ArticleSummary): number {
+    const parsed = Date.parse(article.publishedAt)
+    return Number.isFinite(parsed) ? parsed : 0
+}
 
-function selectHomepageRelated(lead: ArticleSummary, candidates: ArticleSummary[]): ArticleSummary[] {
-    const leadTags = new Set(lead.tags?.map(tag => tag.trim().toLowerCase()).filter(Boolean))
-    const leadCategory = lead.category.trim().toLowerCase()
-    const specificCategory = !["", "news", "reviews"].includes(leadCategory)
-    const leadTopics = homepageTopics.filter(topic => topic.test(`${lead.title} ${lead.excerpt}`))
+/**
+ * Selects the newest published articles across all eligible sections and categories
+ * for "Beyond the Headlines", excluding the lead story and duplicates.
+ */
+export function selectBeyondTheHeadlines(
+    lead: ArticleSummary | null,
+    candidates: ArticleSummary[],
+    limit = 4
+): ArticleSummary[] {
+    const excludedIds = new Set<string>(lead ? [lead.id] : [])
+    const excludedHrefs = new Set<string>(lead ? [lead.href] : [])
+    const seenIds = new Set<string>()
+    const seenHrefs = new Set<string>()
 
-    return candidates.map(article => {
-        const sharedTags = new Set(article.tags?.map(tag => tag.trim().toLowerCase()).filter(tag => leadTags.has(tag)))
-        const sameCategory = specificCategory && article.category.trim().toLowerCase() === leadCategory
-        const sharedTopic = leadTopics.some(topic => topic.test(`${article.title} ${article.excerpt}`))
-        const sameSection = article.section === lead.section
-        const score = sharedTags.size * 8 + Number(sameCategory) * 3 + Number(sharedTopic) * 2 + Number(sameSection)
-        return { article, score }
-    })
-        .filter(({ score }) => score > 0)
-        .sort((a, b) => b.score - a.score)
-        .slice(0, 2)
-        .map(({ article }) => article)
+    return [...candidates]
+        .filter((article) => {
+            if (!article?.id || !article?.title || !article?.href) return false
+            if (excludedIds.has(article.id) || excludedHrefs.has(article.href)) return false
+            if (seenIds.has(article.id) || seenHrefs.has(article.href)) return false
+            seenIds.add(article.id)
+            seenHrefs.add(article.href)
+            return true
+        })
+        .sort((a, b) => publishedTimestamp(b) - publishedTimestamp(a))
+        .slice(0, limit)
+}
+
+function selectHowStuffWorksSpotlight(
+    summaries: ArticleSummary[],
+    promotedPrevious: ArticleSummary | null = null
+): {
+    hero: ArticleSummary | null
+    related: ArticleSummary[]
+} {
+    const explainerArticles = summaries.filter(
+        (article) =>
+            article.section === "how-stuff-works" &&
+            !/^how[\s-]*to$/i.test(article.category.trim())
+    )
+    const pinnedHero = explainerArticles.find((a) =>
+        a.pinnedAreas?.includes("how-stuff-works:featured")
+    )
+    // When a new Everyday Explained edition is published, the previous edition automatically
+    // moves into the Featured Explainer spotlight (replacing the older hero without deleting it).
+    const hero =
+        promotedPrevious ||
+        pinnedHero ||
+        explainerArticles.find((a) => a.featured && a.imageUrl) ||
+        explainerArticles.find((a) => a.imageUrl) ||
+        explainerArticles[0] ||
+        null
+    if (!hero) return { hero: null, related: [] }
+
+    const terms = (article: ArticleSummary) =>
+        new Set(
+            [article.category, ...(article.tags || []), article.title]
+                .join(" ")
+                .toLowerCase()
+                .match(/\b[a-z]{4,}\b/g)
+                ?.filter(
+                    (word) =>
+                        ![
+                            "with",
+                            "that",
+                            "from",
+                            "what",
+                            "your",
+                            "does",
+                            "every",
+                            "news",
+                            "when",
+                            "they",
+                            "have",
+                            "this",
+                            "before",
+                        ].includes(word)
+                )
+        )
+    const heroTerms = terms(hero)
+    const related = summaries
+        .filter((article) => article.id !== hero.id)
+        .map((article) => ({
+            article,
+            score:
+                (article.section === "how-stuff-works" ? 3 : 0) +
+                [...terms(article)].filter((word) => heroTerms.has(word)).length,
+        }))
+        .filter((item) => item.score > 0)
+        .sort(
+            (a, b) =>
+                b.score - a.score ||
+                publishedTimestamp(b.article) - publishedTimestamp(a.article)
+        )
+        .slice(0, 4)
+        .map((item) => item.article)
+
+    return { hero, related }
 }
 
 export async function getHomepageContent(): Promise<HomepageContent> {
@@ -191,12 +274,11 @@ export async function getHomepageContent(): Promise<HomepageContent> {
 
     secondary.forEach((article) => used.add(article.id))
 
-    // Reserve suggestions before filling the other homepage lists, honoring editorial pins.
-    const related = lead ? selectHomepageRelated(lead, summaries.filter(article =>
-        !used.has(article.id) && !article.featured &&
-        !article.pinnedAreas?.includes("homepage:reviews") && !article.pinnedAreas?.includes("news:latest")
-    )) : []
-    related.forEach(article => used.add(article.id))
+    // Beyond the Headlines: four newest published editorial articles across all eligible
+    // website sections, excluding the lead story and historical Everyday Explained editions
+    // so older daily explainers never duplicate or compete with the homepage Daily Explainer.
+    const related = selectBeyondTheHeadlines(lead, summaries, 4)
+    const howStuffWorks = selectHowStuffWorksSpotlight(summaries, null)
 
     const reservedNews = new Set(summaries.filter(a => !used.has(a.id) && !a.featured && (a.section === "news" || (a.section === "tech-kenya" && a.category.toLowerCase() === "news"))).sort((a,b) => Number(b.section === "news") - Number(a.section === "news")).slice(0,5).map(a => a.id))
     const featureSeen = new Set(used)
@@ -236,6 +318,7 @@ export async function getHomepageContent(): Promise<HomepageContent> {
         featured,
         related,
         latestNews,
+        howStuffWorks,
         sections,
         newsCount: news.length,
         reviews,
