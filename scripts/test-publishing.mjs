@@ -68,7 +68,7 @@ const refs = ["https://one.test/source", "https://two.test/source"]
 const sources = refs.map((url) => ({ name: "Example", title: "Example", url }))
 const photo = "https://commons.wikimedia.org/wiki/File:sample.jpg"
 const paragraph = "This is a test paragraph for the editorial verification fixture. ".repeat(7)
-const common = { sources, photoQuery: "sample", title: "A new story for our editorial test" }
+const common = { sourceIds: [1, 2], photoQuery: "sample", title: "A new story for our editorial test" }
 let edits = 0,
     drafts = 0
 globalThis.fetch = async (url, init) => {
@@ -104,12 +104,29 @@ globalThis.fetch = async (url, init) => {
             },
         })
     assert.equal(hostname, "api.openai.com")
-    const { instructions, input } = await req.json()
+    const { messages } = await req.json()
+    if (!messages)
+        return Response.json({
+            status: "completed",
+            output: [
+                {
+                    type: "message",
+                    content: [
+                        {
+                            type: "output_text",
+                            text: "Research notes",
+                            annotations: sources.map((s) => ({ ...s, type: "url_citation" })),
+                        },
+                    ],
+                },
+            ],
+        })
+    const [{ content: instructions }, { content: input }] = messages
     let value
     if (instructions.includes("approved")) value = { approved: true, photoIndex: 0, alt: "Example photo" }
     else if (instructions.includes("Edit this same")) {
         edits++
-        value = { paragraphs: Array(8).fill(paragraph) }
+        value = { additions: Array(3).fill(paragraph) }
     } else if (instructions.includes("senior technology")) {
         drafts++
         assert.ok(JSON.parse(input).examples.length)
@@ -134,11 +151,7 @@ globalThis.fetch = async (url, init) => {
         }
     }
     return Response.json({
-        status: "completed",
-        output: [
-            { type: "web_search_call", action: { sources: [...sources, { url: photo }] } },
-            { type: "message", content: [{ type: "output_text", text: JSON.stringify(value) }] },
-        ],
+        choices: [{ finish_reason: "stop", message: { content: JSON.stringify(value) } }],
     })
 }
 try {

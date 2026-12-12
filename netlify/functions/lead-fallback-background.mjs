@@ -1,103 +1,37 @@
-import {
-    research as runResearch,
-    sourceMatchesRetrieved,
-    photoLookup,
-} from "../../lib/editorial-research.mjs"
+import { sendDesk, gather, writeJSON, attachSources, reviewStory } from "../../lib/editorial-research.mjs"
 import { headers, valid } from "../../lib/everyday-auth.mjs"
 
 const MAX_ATTEMPTS = 2
-const research = (prompt, input) => runResearch(prompt, input, Netlify.env.get("LEAD_FALLBACK_MODEL"))
-
 async function generateVerifiedLead(start) {
     const draftPrompt = [
         "You are the senior technology editor of Your Tech Hub (https://mytechhub.online).",
-        "No new Lead Story has been published in 72+ hours. Research ONE timely, significant, verifiable technology story from the past 72 hours using web_search (such as a major AI release, smartphone/hardware launch, cybersecurity advisory, platform shift, or major African/global tech development).",
+        "No new Lead Story has been published in 72+ hours. Report the one significant, verified event from the supplied notebook within the last 72 hours (such as a major AI release, smartphone/hardware launch, cybersecurity advisory, platform shift, or major African/global tech development).",
         "Exclude every topic already covered in existingTitles. Do NOT fabricate quotes, statistics, prices, dates, or events.",
         "Write an original, authoritative 550–850 word Lead Story in Markdown with clear ## subheadings, crisp editorial voice, and grounded analysis explaining why it matters to everyday readers.",
         "Use the supplied recent manual articles as style examples. Match their headline rhythm, deck, openings, paragraph length, British spelling, Markdown hierarchy, practical Kenyan context where relevant and At a Glance format. Never reuse sentences, invent first-hand experience or import facts from the examples.",
         "Use 9 to 12 compact paragraphs. Cover what changed, evidence, limitations and concrete reader impact. Do not include a Sources section or inline citation markers. Exclude the same underlying events even under new headlines.",
-        "Consult at least TWO independent, credible primary or major news sources actually retrieved via web_search.",
-        "Return ONLY valid JSON with keys: title, slug (lowercase hyphenated), excerpt (1–2 punchy sentences), content (Markdown with ## subheadings, no inline bare URLs), category (e.g. News, AI, Security, Smartphones), section ('news' or 'tech-kenya'), tags (array of 3–5 strings), quickFacts (array of 4–6 concise 'At a Glance' factual bullet strings), seoTitle (<= 65 chars), metaDescription (<= 155 chars), sources (array of {name, title, url}), photoQuery (2–4 descriptive words for Wikimedia Commons), fallbackPhotoQuery (2 broad words).",
+        "Use at least TWO credible independent publishers from the supplied reporting notebook.",
+        "Return ONLY valid JSON with keys: title, slug (lowercase hyphenated), excerpt (1–2 punchy sentences), content (Markdown with ## subheadings, no inline bare URLs), category (e.g. News, AI, Security, Smartphones), section ('news' or 'tech-kenya'), tags (array of 3–5 strings), quickFacts (array of 4–6 concise 'At a Glance' factual bullet strings), seoTitle (<= 65 chars), metaDescription (<= 155 chars), sourceIds (array of numeric ids of cited sources in evidence.sources), photoQuery (2–4 descriptive words for Wikimedia Commons), fallbackPhotoQuery (2 broad words).",
     ].join(" ")
 
-    const draft = await research(
-        draftPrompt,
-        JSON.stringify({
-            existingTitles: start.existingTitles,
-            examples: start.examples,
-            asOf: new Date().toISOString(),
-        }),
-    )
-    const story = draft.value
-    if (
-        !story ||
-        !Array.isArray(story.sources) ||
-        story.sources.length < 2 ||
-        story.sources.some((s) => !s?.url || !sourceMatchesRetrieved(s.url, draft.retrieved)) ||
-        new Set(story.sources.map((s) => new URL(s.url).hostname.replace(/^www\./, ""))).size < 2
-    ) {
-        throw new Error("Insufficient independently retrieved sources for Lead Story")
-    }
-
-    const words = String(story.content || "")
-        .trim()
-        .split(/\s+/).length
-    if (words < 420 || words > 1400) {
-        const edit = await research(
-            "Return only JSON {content:string} with the revised full 650-word Markdown body. This body is " +
-                words +
-                " words. Preserve the style, facts and ## headings. Add concrete details about the change, limits and reader impact using only the linked sources. No padding or Sources section.",
-            JSON.stringify({ story }),
+    const asOf = new Date().toISOString()
+    const previousTitles = start.existingTitles
+    const evidence = await gather(true, { asOf, previousTitles })
+    const context = { asOf, existingTitles: previousTitles, examples: start.examples }
+    const story = await writeJSON(true, draftPrompt, { evidence, ...context })
+    attachSources(story, evidence)
+    if (story.content?.trim().split(/\s+/).length < 420) {
+        const extra = await writeJSON(
+            true,
+            "Write only one additional 200 to 250 word Markdown section beginning with a ## heading. Use concrete sourced reader impact and limitations from the notebook that the draft does not already cover. No filler or repetition. Return JSON {section:string}.",
+            { story, evidence },
         )
-        story.content = edit.value.content
+        if (!extra.section?.trim()) throw Error("Missing article detail")
+        story.content += "\n\n" + extra.section
     }
     if (!/^##\s+.+/m.test(story.content) || !Array.isArray(story.quickFacts))
         throw Error("Missing editorial structure")
-    const queries = [story.photoQuery, story.fallbackPhotoQuery, story.category].filter(Boolean)
-    let photos = []
-    for (const q of queries) {
-        photos = await photoLookup(q)
-        if (photos.length) break
-    }
-    if (!photos.length) throw new Error("No licensed Wikimedia Commons photograph found")
-
-    const verifyPrompt = [
-        "Independently fact-check this Lead Story draft using web_search. Open each linked source, verify independent publishers, confirm the new event is within 72 hours of asOf and compare the voice and formatting against the examples. Reject duplicated events or filler.",
-        "Reject if any material claim, quote, date, or statistic is unsupported, if it duplicates an existing title, or if no supplied photo is relevant.",
-        "Return ONLY valid JSON: {approved: boolean, photoIndex: number, alt: string, reason?: string}.",
-    ].join(" ")
-
-    const review = await research(
-        verifyPrompt,
-        JSON.stringify({
-            story,
-            photos,
-            existingTitles: start.existingTitles,
-            examples: start.examples,
-            asOf: new Date().toISOString(),
-        }),
-    )
-    const selected = photos[review.value.photoIndex]
-    if (
-        review.value.approved !== true ||
-        !selected ||
-        !review.value.alt ||
-        !story.sources.every((s) => sourceMatchesRetrieved(s.url, review.retrieved))
-    ) {
-        throw new Error(
-            review.value.reason
-                ? `Lead verification rejected: ${review.value.reason}`
-                : "Lead verification incomplete",
-        )
-    }
-
-    delete story.photoQuery
-    delete story.fallbackPhotoQuery
-    return {
-        ...story,
-        ...selected,
-        imageAlt: review.value.alt,
-    }
+    return reviewStory(true, story, evidence, context)
 }
 
 async function leadFallbackBackground(request, context) {
@@ -112,7 +46,7 @@ async function leadFallbackBackground(request, context) {
 
     async function callApi(action, values = {}) {
         const body = JSON.stringify({ action, ...values })
-        const res = await fetch(apiUrl, {
+        const res = await sendDesk(apiUrl, {
             method: "POST",
             redirect: "error",
             headers: {
