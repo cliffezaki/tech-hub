@@ -65,7 +65,7 @@ const placements = load("@/lib/placement-store")
 const jobs = load("@/lib/publishing-job")
 const context = { site: { url: "https://example.test" } }
 const refs = ["https://one.test/source", "https://two.test/source"]
-const sources = refs.map((url) => ({ name: "Example", title: "Example", url }))
+const sources = refs.map((url) => ({ name: "Example", title: "Example paragraph", url }))
 const photo = "https://commons.wikimedia.org/wiki/File:sample.jpg"
 const paragraph = "This is a test paragraph for the editorial verification fixture. ".repeat(7)
 const common = { sourceIds: [1, 2], photoQuery: "sample", title: "A new story for our editorial test" }
@@ -81,6 +81,17 @@ globalThis.fetch = async (url, init) => {
         await (pathname.includes("everyday") ? dailyWorker : leadWorker)(req, context)
         return new Response(null, { status: 202 })
     }
+    const feeds = {
+        "www.theverge.com": "www.theverge.com",
+        "techcrunch.com": "techcrunch.com",
+        "www.engadget.com": "www.engadget.com",
+    }
+    if (hostname in feeds)
+        return new Response(
+            `<rss><channel><item><title>A new story for our editorial test smartphone launch</title><link>https://${hostname}/article</link><pubDate>${new Date().toUTCString()}</pubDate><description>${paragraph.repeat(3)}</description></item></channel></rss>`,
+        )
+    if (!["api.openai.com", "commons.wikimedia.org"].includes(hostname))
+        return new Response(null, { status: 404 })
     if (hostname === "commons.wikimedia.org")
         return Response.json({
             query: {
@@ -137,8 +148,10 @@ globalThis.fetch = async (url, init) => {
             slug: "lead-test",
             tags: ["test"],
             quickFacts: ["one", "two", "three"],
-            excerpt: paragraph,
-            content: "## What changed\n\n" + paragraph.repeat(8),
+            excerpt: "An editorial test to describe the effects of this new story on readers.",
+            content:
+                "## What changed\n\n" +
+                "This original test contains enough words to pass the required minimum. ".repeat(49),
         }
     } else {
         drafts++
