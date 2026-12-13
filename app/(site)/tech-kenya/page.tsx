@@ -8,6 +8,8 @@ export const metadata: Metadata = {
     description: SECTION_META["tech-kenya"].subtitle,
 }
 
+export const revalidate = 3600
+
 export default function Page() {
     return <SectionPage section="tech-kenya" />
 }
