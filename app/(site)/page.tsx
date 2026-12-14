@@ -63,8 +63,8 @@ export default async function Home() {
             {/* Lead story with two supporting highlights */}
             <section className="border-b bg-muted/20">
                 <div className="home-lead site-container py-4 lg:py-10">
-                    <div className="grid items-start gap-10 lg:grid-cols-12">
-                        <div className="lg:col-span-8">
+                    <div className="grid gap-10 lg:grid-cols-12">
+                        <div className="lg:col-span-8 lg:flex lg:flex-col lg:[&>:has(+.beyond-headlines)]:mb-6">
                             <Link href={lead.href} className="group block">
                                 <div className="relative aspect-[16/9] overflow-hidden rounded-xl bg-muted">
                                     {lead.imageUrl && (
@@ -133,7 +133,7 @@ export default async function Home() {
                             {related.length > 0 && (
                                 <section
                                     aria-label="Beyond the Headlines"
-                                    className="beyond-headlines mt-6 border-t border-border pt-4"
+                                    className="beyond-headlines mt-6 border-t border-border pt-4 lg:mt-auto"
                                 >
                                     <h2 className="kicker">Beyond the Headlines</h2>
                                     <div
@@ -167,7 +167,7 @@ export default async function Home() {
                         </div>
 
                         {(
-                            <div className="lg:col-span-4">
+                            <div className="lg:col-span-4 lg:flex lg:flex-col lg:[&>section]:min-h-[22rem] lg:[&>section]:flex-[1_1_0px]">
                                 <TrendingNews />
                                 <h2 className="kicker mt-8 border-b pb-3 text-muted-foreground">
                                     Also worth reading
