@@ -1,11 +1,13 @@
 import { readDocument, writeDocument, type RichNode } from "@/lib/rich-content"
 
 export function withoutLongDashes(value: string): string {
+    if (!/[–—]/.test(value)) return value
     return value
         .replace(/(\d)\s*[–—]\s*(?=\d)/g, "$1 to ")
         .replace(/\s+[–—]\s+(?=[,.;:!?])/g, "")
+        .replace(/(\p{L})–(?=\p{L})/gu, "$1-")
+        .replace(/^[–—]\s*|\s*[–—]$/g, "")
         .replace(/\s*[–—]\s*/g, ", ")
-        .replace(/^,\s*|,\s*$/g, "")
 }
 
 function cleanNode(node: RichNode): RichNode {

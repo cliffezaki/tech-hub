@@ -2,6 +2,7 @@
 
 import Link from "next/link"
 import { useState } from "react"
+import { ImageField } from "@/components/admin/image-field"
 import { VisualEditor } from "@/components/admin/visual-editor"
 import { Button } from "@/components/ui/button"
 import type { Desk, Story } from "@/lib/everyday"
@@ -99,7 +100,7 @@ export function EverydayArticleEditor({ initialStory, existing, state, canUpload
                         <label className="editor-setting">Excerpt<textarea rows={4} value={story.description} onChange={(e) => update("description", e.target.value)} /></label>
                     </details>
                     <details open><summary>Featured image</summary>
-                        <label className="editor-setting">Image URL<input type="url" value={story.imageUrl} onChange={(e) => update("imageUrl", e.target.value)} /></label>
+                        {canUpload ? <ImageField value={story.imageUrl} onChange={(value) => update("imageUrl", value)} /> : <label className="editor-setting">Image URL<input type="url" value={story.imageUrl} onChange={(e) => update("imageUrl", e.target.value)} /></label>}
                         <label className="editor-setting">Alt text<input value={story.imageAlt} onChange={(e) => update("imageAlt", e.target.value)} /></label>
                         <label className="editor-setting">Image credit<input value={story.imageCredit} onChange={(e) => update("imageCredit", e.target.value)} /></label>
                         {story.imageSource !== undefined && <label className="editor-setting">Image source URL<input type="url" value={story.imageSource} onChange={(e) => update("imageSource", e.target.value)} /></label>}
