@@ -99,6 +99,9 @@ export default async function Home() {
                                     <p className="hidden lg:block mt-4 max-w-2xl text-lg leading-relaxed text-muted-foreground md:text-xl">
                                         {heroSubtitle}
                                     </p>
+                                    <span className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-brand-red group-hover:underline underline-offset-4">
+                                        Read Full Article <ArrowRight className="size-4" aria-hidden="true" />
+                                    </span>
 
                                     <div className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
                                         <span className="font-medium text-foreground/80">
