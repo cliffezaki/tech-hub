@@ -5,6 +5,8 @@ import { usePathname, useRouter } from "next/navigation"
 import { useEffect, useState } from "react"
 import {
     AlertTriangle,
+    BarChart3,
+    ChevronDown,
     ExternalLink,
     FileText,
     Home,
@@ -64,36 +66,63 @@ export function AdminShell({
         router.refresh()
     }
 
-    const nav = (
-        <nav className="flex flex-col gap-1">
-            {ADMIN_NAV.filter(
-                (item) =>
-                    !item.permission || permissions.includes(item.permission)
-            ).map((item) => {
-                const active =
-                    item.href === "/admin"
-                        ? pathname === item.href
-                        : pathname.startsWith(item.href)
-                const Icon =
-                    NAV_ITEMS.find((n) => n.href === item.href)?.icon ||
-                    FileText
+    const items = ADMIN_NAV.filter(
+        (item) => !item.permission || permissions.includes(item.permission)
+    )
+    const analyticsPath = "/admin/analytics"
+    const isAnalytics = (href: string) => href === analyticsPath || href.startsWith(analyticsPath + "/")
+    const analyticsItems = items.filter((item) => isAnalytics(item.href))
+    const analyticsActive = isAnalytics(pathname)
+    const link = (item: (typeof items)[number], nested = false) => {
+        const active = item.href === "/admin" || item.href === analyticsPath
+            ? pathname === item.href
+            : pathname === item.href || pathname.startsWith(item.href + "/")
+        const Icon = item.href === analyticsPath
+            ? BarChart3
+            : NAV_ITEMS.find((entry) => entry.href === item.href)?.icon || FileText
+        return (
+            <Link
+                key={item.href}
+                href={item.href}
+                onClick={() => setMenuOpen(false)}
+                aria-current={active ? "page" : undefined}
+                className={cn(
+                    "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+                    nested && "ml-4 text-xs",
+                    active
+                        ? "bg-foreground text-background"
+                        : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                )}
+            >
+                <Icon className="h-4 w-4" />
+                {item.href === analyticsPath ? "Analytics overview" : item.label}
+            </Link>
+        )
+    }
 
+    const nav = (
+        <nav aria-label="Dashboard" className="flex flex-col gap-1">
+            {items.map((item) => {
+                if (!isAnalytics(item.href)) return link(item)
+                if (item !== analyticsItems[0]) return null
                 return (
-                    <Link
-                        key={item.href}
-                        href={item.href}
-                        onClick={() => setMenuOpen(false)}
-                        className={cn(
-                            "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
-                            item.href.startsWith("/admin/analytics/") && "ml-4 text-xs",
-                            active
-                                ? "bg-foreground text-background"
-                                : "text-muted-foreground hover:bg-muted hover:text-foreground"
-                        )}
-                    >
-                        <Icon className="h-4 w-4" />
-                        {item.label}
-                    </Link>
+                    <details key={"analytics-" + analyticsActive} open={analyticsActive} className="group">
+                        <summary
+                            className={cn(
+                                "flex cursor-pointer list-none items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors [&::-webkit-details-marker]:hidden",
+                                analyticsActive
+                                    ? "bg-muted text-foreground"
+                                    : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                            )}
+                        >
+                            <BarChart3 className="h-4 w-4" />
+                            Analytics
+                            <ChevronDown aria-hidden="true" className="ml-auto h-4 w-4 transition-transform group-open:rotate-180" />
+                        </summary>
+                        <div className="mt-1 flex flex-col gap-1">
+                            {analyticsItems.map((entry) => link(entry, true))}
+                        </div>
+                    </details>
                 )
             })}
         </nav>
