@@ -1,11 +1,11 @@
 import type { Metadata } from "next"
 
 import { SectionPage } from "@/components/section-page"
-import { SECTION_META } from "@/lib/types"
 
 export const metadata: Metadata = {
-    title: SECTION_META["tech-kenya"].title,
-    description: SECTION_META["tech-kenya"].subtitle,
+    title: { absolute: "Kenya Technology News | MyTechHub Online" },
+    description: "Independent technology news from Kenya, covering smartphones, gadgets, AI, telecoms, startups and digital policy.",
+    alternates: { canonical: "/tech-kenya" },
 }
 
 export const revalidate = 3600
