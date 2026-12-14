@@ -1,4 +1,6 @@
 import "server-only"
+import { cleanEverydayCopy, withoutLongDashes } from "@/lib/everyday-copy"
+import { readDocument } from "@/lib/rich-content"
 import { randomUUID } from "node:crypto"
 import sample from "@/sample.json"
 import { claim, getRecord, platformReady, replaceRecord, saveRecord } from "@/lib/platform-store"
@@ -10,6 +12,7 @@ export interface DiagramStep {
 }
 
 export type Story = Omit<typeof sample, "imageSource" | "steps"> & {
+    richContent?: string
     imageSource?: string
     steps?: DiagramStep[]
 }
@@ -57,7 +60,8 @@ const seed: Desk = {
 }
 
 export async function desk(): Promise<Desk> {
-    return platformReady() ? (await getRecord<Desk>("everyday", "desk")) || seed : seed
+    const state = platformReady() ? (await getRecord<Desk>("everyday", "desk")) || seed : seed
+    return { ...state, editions: state.editions.map((edition) => ({ ...edition, title: withoutLongDashes(edition.title), ...(edition.description ? { description: withoutLongDashes(edition.description) } : {}) })) }
 }
 
 export async function change(previous: Desk, next: Desk) {
@@ -66,10 +70,10 @@ export async function change(previous: Desk, next: Desk) {
 }
 
 export async function readStory(entry: Edition): Promise<Story> {
-    if (entry.revision === "seed") return sample
+    if (entry.revision === "seed") return cleanEverydayCopy(sample)
     const story = await getRecord<Story>("everyday", entry.revision)
     if (!story) throw Error("Missing article revision")
-    return story
+    return cleanEverydayCopy(story)
 }
 
 export function deriveDiagramSteps(story: Story): DiagramStep[] {
@@ -104,6 +108,31 @@ export function deriveDiagramSteps(story: Story): DiagramStep[] {
         })
 }
 
+export const blankEverydayStory: Story = {
+    slug: "", title: "", description: "", imageUrl: "", imageAlt: "", imageCredit: "",
+    paragraphs: [], sources: [],
+}
+
+export function validateWorkingDraft(value: unknown): Story {
+    const input = value as Story
+    if (!input || typeof input !== "object") throw Error("Invalid working draft.")
+    const string = (v: unknown, max = 4000): v is string => typeof v === "string" && v.length <= max
+    if (![input.slug, input.title, input.description, input.imageUrl, input.imageAlt, input.imageCredit].every((v) => string(v)) ||
+        (input.imageSource !== undefined && !string(input.imageSource)) ||
+        !Array.isArray(input.paragraphs) || input.paragraphs.length > 100 || input.paragraphs.some((v) => !string(v, 20000)) ||
+        !Array.isArray(input.sources) || input.sources.length > 30 || input.sources.some((v) => !v || ![v.name, v.title, v.url].every((field) => string(field))) ||
+        (input.steps !== undefined && (!Array.isArray(input.steps) || input.steps.length > 5 || input.steps.some((v) => !v || !string(v.label) || !string(v.detail)))) ||
+        (input.richContent !== undefined && (!string(input.richContent, 80000) || !readDocument(input.richContent))))
+        throw Error("Invalid data in the working draft.")
+    return cleanEverydayCopy({
+        slug: input.slug, title: input.title, description: input.description, imageUrl: input.imageUrl,
+        imageAlt: input.imageAlt, imageCredit: input.imageCredit, paragraphs: input.paragraphs, sources: input.sources,
+        ...(input.imageSource !== undefined ? { imageSource: input.imageSource } : {}),
+        ...(input.steps !== undefined ? { steps: input.steps } : {}),
+        ...(input.richContent ? { richContent: input.richContent } : {}),
+    })
+}
+
 export function validate(s: Story) {
     const https = (url: string) => typeof url === "string" && /^https:\/\//i.test(url)
     if (
@@ -122,12 +151,14 @@ export function validate(s: Story) {
         s.sources.some((r) => !r.name || !r.title || !https(r.url))
     )
         throw Error("Complete the article, image credit and sources.")
+    if (s.richContent && !readDocument(s.richContent)) throw Error("Invalid article formatting.")
     const words = s.paragraphs.join(" ").trim().split(/\s+/).length
     if (words < 450 || words > 800) throw Error("Articles must contain 450–800 words.")
 }
 
 export async function publish(previous: Desk, s: Story, edit = false) {
     validate(s)
+    s = cleanEverydayCopy(s)
     const old = previous.editions.find((e) => e.slug === s.slug)
     if (Boolean(old) !== edit) throw Error("Choose a unique permanent slug for each new article.")
     const revision = randomUUID(),

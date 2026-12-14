@@ -26,12 +26,18 @@ function load(file,imports){
 }
 ;(async()=>{
     const auth=await import("../lib/everyday-auth.mjs")
-    const lib=load("lib/everyday.ts",{"server-only":{},"@/sample.json":sample,"@/lib/platform-store":storage})
+    const rich=load("lib/rich-content.ts",{})
+    const copy=load("lib/everyday-copy.ts",{"@/lib/rich-content":rich})
+    const lib=load("lib/everyday.ts",{"server-only":{},"@/sample.json":sample,"@/lib/platform-store":storage,"@/lib/everyday-copy":copy,"@/lib/rich-content":rich})
+    assert.equal(copy.withoutLongDashes("Battery life — what changes at 10–20 degrees"), "Battery life, what changes at 10 to 20 degrees")
+    const working=lib.validateWorkingDraft({...lib.blankEverydayStory,title:"An unfinished draft — by hand"})
+    assert.equal(working.title,"An unfinished draft, by hand")
+    assert.throws(()=>lib.validate(working),"Incomplete drafts cannot be published")
     const revalidated=[]
     const jobs=load("lib/publishing-job.ts",{"server-only":{},"@/lib/platform-store":storage})
     let masterPaused=false
     const route=load("app/api/everyday-explained/route.ts",{"next/cache":{revalidatePath(p){revalidated.push(p)}},
-        "@/lib/ai-writing":{aiWritingPaused:async()=>masterPaused},"@/lib/accounts":{authorized:async()=>false},"@/lib/api":{requireAdmin:async()=>new Response(null,{status:403}),PRIVATE_RESPONSE_HEADERS:{}},
+        "@/lib/everyday-copy":copy,"@/lib/ai-writing":{aiWritingPaused:async()=>masterPaused},"@/lib/accounts":{authorized:async()=>false},"@/lib/api":{requireAdmin:async()=>new Response(null,{status:403}),PRIVATE_RESPONSE_HEADERS:{}},
         "@/lib/platform-store":storage,"@/lib/site":{},"@/lib/publishing-job":jobs,"@/lib/everyday-auth.mjs":auth,"@/lib/everyday":lib})
     process.env.ADMIN_SESSION_SECRET="local-test-only"
     async function post(input,signed=true){
@@ -49,7 +55,7 @@ function load(file,imports){
     masterPaused=false
     const start=await (await post({action:"start",mode:"daily"})).json()
     assert.equal((await (await post({action:"start",mode:"daily"})).json()).skip,true)
-    const newStory={...sample,slug:"second-edition",title:"Test edition"}
+    const newStory={...sample,slug:"second-edition",title:"Test edition — no long dash"}
     const finish={action:"finish",mode:"daily",...start,story:newStory}
     assert.equal((await post({...finish,story:{...newStory,paragraphs:["short"]}})).status,400)
     assert.equal((await lib.desk()).active,sample.slug)
@@ -58,6 +64,7 @@ function load(file,imports){
     assert(revalidated.includes("/how-stuff-works"),"How Stuff Works must be revalidated")
     const current=await lib.desk()
     assert.equal(current.active,newStory.slug)
+    assert.equal((await lib.readStory(current.editions[0])).title,"Test edition, no long dash")
     assert.equal((await lib.readStory(current.editions[1])).slug,sample.slug)
     assert.equal((await post(finish)).status,409)
     assert.equal((await lib.desk()).editions.length,2)

@@ -31,6 +31,7 @@ async function generateAndVerify(start, attempt) {
         "Write 520–680 words of clear, vivid, concrete explanatory prose in 8 or 9 natural paragraphs of around 70 words each for curious ordinary readers.",
         "Editorial voice: crisp, grounded, intelligent, human. Open with a relatable everyday scene, explain the underlying mechanism step by step, and avoid clichés ('in today's world', 'have you ever wondered', 'in conclusion', 'delve', 'tapestry').",
         "No bullet points, no subheadings, no recap paragraph, and no inline URLs or citation brackets inside paragraphs.",
+        "Do not use em dashes or en dashes anywhere in the editorial copy. Use full stops, commas, or wording such as from 10 to 15.",
         "Ground every factual claim in the notebook. Select only sources supporting the claims, with at least two independent authoritative publishers.",
         "Return ONLY valid JSON with keys: slug (lowercase hyphenated), title (sharp editorial question or statement), description (1-2 sentence deck), paragraphs (array of strings), steps (array of 3 to 5 sequential objects {label: short 2-5 word step title, detail: 1-2 sentence plain-English explanation of that step grounded in the article}), sourceIds (array of the numeric ids of supporting sources from evidence.sources), photoQuery (2-4 concrete descriptive words for Wikimedia Commons search), fallbackPhotoQuery (broader 2-word Wikimedia Commons query).",
     ].join(" ")

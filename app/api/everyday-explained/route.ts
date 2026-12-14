@@ -1,3 +1,4 @@
+import { cleanEverydayCopy } from "@/lib/everyday-copy"
 import { aiWritingPaused } from "@/lib/ai-writing"
 import { randomUUID } from "node:crypto"
 import { revalidatePath } from "next/cache"
@@ -7,7 +8,7 @@ import { acquire, transition } from "@/lib/publishing-job"
 import { RecordConflict, getRecord, saveRecord } from "@/lib/platform-store"
 import { getSiteUrl } from "@/lib/site"
 import { headers, valid } from "@/lib/everyday-auth.mjs"
-import { desk, change, publish, readStory, today, editionPath, validate, type Story } from "@/lib/everyday"
+import { desk, change, publish, readStory, today, editionPath, validate, validateWorkingDraft, type Story } from "@/lib/everyday"
 
 export const dynamic = "force-dynamic"
 const json = (data: unknown, status = 200) =>
@@ -28,9 +29,10 @@ export async function GET(request: Request) {
         const entry = state.editions.find((e) => e.slug === slug)
         return entry ? json(await readStory(entry)) : json({ error: "Article unavailable" }, 404)
     }
+    const draft = await getRecord<Story>(collection, "draft")
     return json({
         state,
-        draft: await getRecord<Story>(collection, "draft"),
+        draft: draft ? cleanEverydayCopy(draft) : null,
         status: await getRecord(collection, "status"),
     })
 }
@@ -73,6 +75,7 @@ export async function POST(request: Request) {
             }
             if (input.action !== "finish") return json({ error: "Unknown worker action" }, 400)
             validate(input.story)
+            input.story = cleanEverydayCopy(input.story)
             if (state.recordVersion !== input.version || day !== input.date)
                 return json({ error: "Editorial state changed" }, 409)
             if (
@@ -112,8 +115,7 @@ export async function POST(request: Request) {
                 await change(state, { ...state, paused: !state.paused })
                 break
             case "draft":
-                validate(input.story)
-                await saveRecord(collection, "draft", input.story)
+                await saveRecord(collection, "draft", validateWorkingDraft(input.story))
                 break
             case "edit":
             case "publish":
