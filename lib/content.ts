@@ -35,7 +35,34 @@ function reviewedLeadFacts(article: Article): string[] {
     return facts.filter(([source]) => article.content.includes(source)).map(([, fact]) => fact)
 }
 
-function toSummary(article: Article): ArticleSummary {
+// Keep later CMS photo and copy edits authoritative.
+function withOutageEdits(article: Article): Article {
+    if (article.slug !== "facebook-whatsapp-instagram-global-outage-december-2026") return article
+    const originalPhoto = article.imageUrl?.includes("0d5109d9201164644818b5a156c653fe52d13094")
+    const originalFacts = article.quickFacts?.length === 6 && [
+        "Meta business status logs", "Confirmed Meta incidents", "Instagram drew",
+        "In Kenya and East Africa", "Meta acknowledged", "Meta has not disclosed",
+    ].every((start, i) => article.quickFacts?.[i]?.startsWith(start))
+    return {
+        ...article,
+        ...(originalPhoto ? {
+            imageUrl: "https://images.unsplash.com/photo-1770368787721-0d54248f64a3?w=1600&q=85",
+            imageAlt: "A woman holds up an iPhone showing Instagram, WhatsApp, Facebook and Messenger.",
+            imageCredit: "File photo by Swello / Unsplash (Unsplash License) · https://unsplash.com/photos/ylc0PEMBME8",
+        } : {}),
+        ...(originalFacts ? { quickFacts: [
+            "Meta logged issues at 6:50 am EAT on 14 Dec 2026. Downdetector reports surged around 7:09 am.",
+            "Meta confirmed issues with Facebook Ads Manager, the Marketing API and WhatsApp Business.",
+            "Users reported errors on Facebook, WhatsApp, Instagram and Messenger. Instagram led with over 32,900 US reports.",
+            "In Kenya and across East Africa, WhatsApp texts often went through while media and files stalled.",
+            "Meta marked Ads Manager, WhatsApp Cloud API and Marketing API issues resolved from 9:54 to 10:31 am EAT.",
+            "Meta gave no cause. No link to Microsoft Azure’s disruption around 13 Dec has been confirmed.",
+        ] } : {}),
+    }
+}
+
+function toSummary(source: Article): ArticleSummary {
+    const article = withOutageEdits(source)
     return {
         pinnedAreas: article.pinnedAreas,
         demo: article.demo,
@@ -124,7 +151,7 @@ export async function getArticleDetail(
     return {
         ...toSummary(article),
         content: article.content,
-        imageCredit: article.imageCredit,
+        imageCredit: withOutageEdits(article).imageCredit,
     }
 }
 
