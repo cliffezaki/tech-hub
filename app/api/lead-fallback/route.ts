@@ -1,3 +1,4 @@
+import { aiWritingPaused } from "@/lib/ai-writing"
 import { revalidatePath } from "next/cache"
 import { authorized } from "@/lib/accounts"
 import { PRIVATE_RESPONSE_HEADERS, requireAdmin } from "@/lib/api"
@@ -82,6 +83,8 @@ export async function POST(request: Request) {
             })
             return json({ ok: true })
         }
+        if (input.action === "start" && await aiWritingPaused())
+            return json({ skip: true, reason: "AI writing is paused" })
         const { articles, all, placements, state, evaluation, key } = await snapshot()
         if (input.action === "start") {
             if (!evaluation.due || (state?.retryAfter || 0) > now) {

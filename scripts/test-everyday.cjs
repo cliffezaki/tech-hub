@@ -29,8 +29,9 @@ function load(file,imports){
     const lib=load("lib/everyday.ts",{"server-only":{},"@/sample.json":sample,"@/lib/platform-store":storage})
     const revalidated=[]
     const jobs=load("lib/publishing-job.ts",{"server-only":{},"@/lib/platform-store":storage})
+    let masterPaused=false
     const route=load("app/api/everyday-explained/route.ts",{"next/cache":{revalidatePath(p){revalidated.push(p)}},
-        "@/lib/accounts":{authorized:async()=>false},"@/lib/api":{requireAdmin:async()=>new Response(null,{status:403}),PRIVATE_RESPONSE_HEADERS:{}},
+        "@/lib/ai-writing":{aiWritingPaused:async()=>masterPaused},"@/lib/accounts":{authorized:async()=>false},"@/lib/api":{requireAdmin:async()=>new Response(null,{status:403}),PRIVATE_RESPONSE_HEADERS:{}},
         "@/lib/platform-store":storage,"@/lib/site":{},"@/lib/publishing-job":jobs,"@/lib/everyday-auth.mjs":auth,"@/lib/everyday":lib})
     process.env.ADMIN_SESSION_SECRET="local-test-only"
     async function post(input,signed=true){
@@ -40,6 +41,12 @@ function load(file,imports){
     const initial=await lib.desk()
     await lib.change(initial,{...initial,lastDay:"2000-01-01"})
     assert.equal((await post({action:"start",mode:"daily"},false)).status,403)
+    masterPaused=true
+    for(const mode of ["daily","draft"]){
+        const result=await (await post({action:"start",mode})).json()
+        assert.equal(result.skip,true,"The master switch must block new AI writing in both modes")
+    }
+    masterPaused=false
     const start=await (await post({action:"start",mode:"daily"})).json()
     assert.equal((await (await post({action:"start",mode:"daily"})).json()).skip,true)
     const newStory={...sample,slug:"second-edition",title:"Test edition"}
