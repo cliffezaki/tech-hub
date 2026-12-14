@@ -91,7 +91,7 @@ export function TechKenyaPage({
                             <span aria-hidden="true" className="h-px w-8 bg-brand-red/40" />
                         </div>
                         <h1 className="mt-2 font-serif text-3xl font-bold tracking-tight md:text-[2.65rem] md:leading-[1.08]">
-                            Tech Kenya
+                            Kenya Technology News
                         </h1>
                         <p className="mt-2 text-sm leading-relaxed text-muted-foreground md:text-base">
                             {subtitle ||
