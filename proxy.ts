@@ -10,7 +10,7 @@ export default async function proxy(request: NextRequest) {
         return NextResponse.redirect(new URL("/account", request.url))
     if (["POST", "PUT", "PATCH", "DELETE"].includes(request.method)) {
         const isSignedInternalWorker =
-            ["/api/everyday-explained", "/api/lead-fallback"].includes(request.nextUrl.pathname) &&
+            ["/api/everyday-explained", "/api/lead-fallback", "/api/ai-writing"].includes(request.nextUrl.pathname) &&
             Boolean(request.headers.get("x-edition-time")) &&
             Boolean(request.headers.get("x-edition-mac"))
         if (!isSignedInternalWorker) {

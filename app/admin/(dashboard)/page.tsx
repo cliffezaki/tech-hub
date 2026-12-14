@@ -1,5 +1,6 @@
 "use client"
 
+import { AiWritingControl } from "@/components/admin/ai-writing-control"
 import { OverviewStats } from "@/components/admin/overview-stats"
 import { useEffect, useState } from "react"
 import Link from "next/link"
@@ -42,6 +43,7 @@ export default function AdminOverviewPage() {
                 </Link>
             </div>
 
+            <AiWritingControl />
             <OverviewStats />
             <Card className="divide-y">
                 <div className="flex items-center justify-between p-4">

@@ -1,3 +1,4 @@
+import { aiWritingPaused } from "@/lib/ai-writing"
 import { randomUUID } from "node:crypto"
 import { revalidatePath } from "next/cache"
 import { authorized } from "@/lib/accounts"
@@ -52,6 +53,7 @@ export async function POST(request: Request) {
             const daily = input.mode === "daily"
             const slot = daily ? "publisher" : "draft-worker"
             if (input.action === "start") {
+                if (await aiWritingPaused()) return json({ skip: true, reason: "AI writing is paused" })
                 if (daily && (state.paused || state.pinUntil >= day || state.lastDay === day))
                     return json({ skip: true })
                 const token = await acquire(collection, slot)
@@ -96,6 +98,7 @@ export async function POST(request: Request) {
             return json({ error: "The desk changed. Reload before continuing." }, 409)
         switch (input.action) {
             case "generate": {
+                if (await aiWritingPaused()) return json({ error: "AI writing is paused in the dashboard." }, 409)
                 if (!secret) throw Error("Missing worker configuration")
                 const body = JSON.stringify({ mode: "draft", job: randomUUID() })
                 const response = await fetch(
