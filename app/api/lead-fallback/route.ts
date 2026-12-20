@@ -1,3 +1,4 @@
+import { readJob } from "@/lib/automation"
 import { aiWritingPaused } from "@/lib/ai-writing"
 import { revalidatePath } from "next/cache"
 import { authorized } from "@/lib/accounts"
@@ -23,7 +24,7 @@ const json = (data: unknown, status = 200) =>
     Response.json(data, { status, headers: PRIVATE_RESPONSE_HEADERS })
 
 const slot = "publisher"
-async function snapshot() {
+async function snapshot(manual=false) {
     const [all, placements, state] = await Promise.all([
         getStore().listArticles(true),
         readPlacements(),
@@ -38,6 +39,7 @@ async function snapshot() {
         state,
         Date.now(),
         lead && placements.lastLead === lead.id ? placements.leadPublishedAt : undefined,
+        manual ? 0 : (await readJob("lead")).hours,
     )
     // Stable across midnight, retries, and a lost response from the content store.
     const key =
@@ -65,7 +67,8 @@ export async function POST(request: Request) {
     try {
         const raw = await request.text()
         if (raw.length > 120000) return json({ error: "Request too large" }, 413)
-        if (!valid(process.env.ADMIN_SESSION_SECRET, request, raw)) {
+        const signed=valid(process.env.ADMIN_SESSION_SECRET, request, raw)
+        if (!signed) {
             const denied = await requireAdmin("homepage.manage")
             if (denied) return denied
         }
@@ -83,9 +86,10 @@ export async function POST(request: Request) {
             })
             return json({ ok: true })
         }
-        if (input.action === "start" && await aiWritingPaused())
+        const job=await readJob("lead")
+        if (job.paused || await aiWritingPaused())
             return json({ skip: true, reason: "AI writing is paused" })
-        const { articles, all, placements, state, evaluation, key } = await snapshot()
+        const { articles, all, placements, state, evaluation, key } = await snapshot(signed && !!input.manual && job.token===input.job)
         if (input.action === "start") {
             if (!evaluation.due || (state?.retryAfter || 0) > now) {
                 await saveRecord(COLLECTION, "check", { lastCheckedAt, evaluation })

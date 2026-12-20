@@ -1,3 +1,4 @@
+import { pageSize } from "@/lib/discovery"
 import { createClient } from "next-sanity"
 import type { SanityClient } from "next-sanity"
 import { randomUUID } from "node:crypto"
@@ -251,6 +252,27 @@ export function createSanityStore(): ContentStore {
         mode: "sanity",
         writable: Boolean(writeToken),
 
+        async publicSummaries(){
+            // Preserve body-dependent legacy facts and time estimates. Ordinary listings
+            // only need cards, so avoid downloading every rich-text document.
+            const projection=ARTICLE_PROJECTION.replace("    content,", '    "content": select(!defined(readTime) || slug.current == "apple-m6-macbook-pro-worth-it" => content, ""),')
+            const docs=await publishedRead.fetch<SanityArticleDoc[]>(
+                `*[_type=="article" && !(_id in path("versions.**"))] | order(publishedAt desc) ${projection}`
+            )
+            return deduplicate(docs).map(toArticle).filter(a=>articleVisible(a))
+        },
+        async discovery(cursor) {
+            const docs = await publishedRead.fetch<SanityArticleDoc[]>(
+                `*[_type == "article" && coalesce(status,"published") == "published" && coalesce(demo,false) == false &&
+                    defined(slug.current) && defined(title) && dateTime(publishedAt) <= dateTime(now()) &&
+                    ($before == null || dateTime(publishedAt) < dateTime($before) ||
+                    (dateTime(publishedAt) == dateTime($before) && _id < $id))]
+                    | order(dateTime(publishedAt) desc, _id desc)[0...${pageSize+1}]
+                    {_id,title,"slug":slug.current,section,category,publishedAt,readTime,status}`,
+                {before:cursor?.publishedAt??null,id:cursor?.id??""}
+            )
+            return docs.map(toArticle)
+        },
         async listArticles(includeDrafts = true) {
             return safeRead("listArticles", [], async () => {
                 const docs = await (includeDrafts ? privateRead : publishedRead).fetch<SanityArticleDoc[]>(

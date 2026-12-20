@@ -65,6 +65,7 @@ function makeClient(perspective = "published") { return {
 } }
 const client = makeClient()
 const adapter = load(await readFile("lib/store/sanity-store.ts", "utf8"), {
+    "@/lib/discovery": { pageSize:8 },
     "@/lib/article-visibility": visibility,
     "next-sanity": { createClient: () => client },
     "node:crypto": { randomUUID: () => `generated-${++uuid}` },

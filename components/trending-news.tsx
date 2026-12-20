@@ -3,11 +3,19 @@
 import { useEffect, useRef, useState } from "react"
 import type { TrendingStory } from "@/lib/trending-types"
 import { briefingParagraphs } from "@/lib/briefing-paragraphs"
-import { useCirculatingFeed } from "./use-circulating-feed"
+import { useDiscovery } from "./use-discovery"
 import { SourceLogos } from "./source-logos"
 import styles from "./trending-news.module.css"
 
-export function TrendingNews() {
+export function TrendingNews({
+    name,
+    subheading,
+    description,
+}: {
+    name: string
+    subheading: string
+    description: string
+}) {
     const [stories, setStories] = useState<TrendingStory[]>([])
     const [status, setStatus] = useState("loading")
     const [selected, setSelected] = useState<TrendingStory | null>(null)
@@ -15,26 +23,24 @@ export function TrendingNews() {
     const feedRef = useRef<HTMLElement>(null)
     const view = useRef<HTMLDivElement>(null)
     const [paused, setPaused] = useState(false)
-    const loop = useCirculatingFeed(view, stories.length, paused || !!selected)
+    const ready = status !== "loading"
+    const feedItems = useDiscovery(view, stories, ready, paused || !!selected)
     const dialog = useRef<HTMLDialogElement>(null)
     const opener = useRef<HTMLButtonElement | null>(null)
 
     useEffect(() => {
         const controller = new AbortController()
-        try {
-            const cached = JSON.parse(localStorage.getItem("verified-briefings-v1") || "null")
-            if (Array.isArray(cached) && cached.length) {
-                setStories(cached.slice(0, 5))
-                setStatus("delayed")
-            }
-        } catch {}
         async function refresh() {
             try {
                 const response = await fetch("/api/trending", { signal: controller.signal })
                 if (!response.ok) throw new Error("Unavailable")
                 const feed = await response.json()
                 if (!feed.stories?.length) throw new Error("Empty feed")
-                const latest = feed.stories.slice(0, 5)
+                const latest = (feed.stories as TrendingStory[])
+                    .filter(
+                        (s, i, all) => all.findIndex((b) => b.id === s.id || b.headline === s.headline) === i,
+                    )
+                    .slice(0, 5)
                 setStories(latest)
                 try {
                     localStorage.setItem("verified-briefings-v1", JSON.stringify(latest))
@@ -42,17 +48,16 @@ export function TrendingNews() {
                 setStatus(feed.status)
             } catch {
                 if (!controller.signal.aborted) {
+                    try {
+                        const saved = JSON.parse(localStorage.getItem("verified-briefings-v1") || "null")
+                        if (Array.isArray(saved)) setStories(saved.slice(0, 5))
+                    } catch {}
                     setStatus("delayed")
                 }
             }
         }
         void refresh()
-        // Reads cached results only; visitors never trigger AI generation.
-        const timer = setInterval(refresh, 5 * 60 * 1000)
-        return () => {
-            controller.abort()
-            clearInterval(timer)
-        }
+        return () => controller.abort()
     }, [])
 
     useEffect(() => {
@@ -66,7 +71,7 @@ export function TrendingNews() {
             const chrome = feed.offsetHeight - viewport.offsetHeight
             const visible = entries.slice(0, desktop.matches || window.innerWidth < 768 ? 2 : 3)
             const height = visible.reduce((sum, row) => sum + row.getBoundingClientRect().height, 0)
-            setFeedHeight(Math.ceil(chrome + height))
+            setFeedHeight(Math.ceil(chrome + Math.max(260, height)))
         }
         const observer = new ResizeObserver(measure)
         entries.forEach((entry) => observer.observe(entry))
@@ -81,7 +86,7 @@ export function TrendingNews() {
             window.removeEventListener("resize", measure)
             desktop.removeEventListener("change", measure)
         }
-    }, [stories, loop, status])
+    }, [stories, status, feedItems.articles.length])
 
     useEffect(() => {
         const element = dialog.current
@@ -105,38 +110,62 @@ export function TrendingNews() {
             aria-labelledby="trending-heading"
         >
             <header className={styles.header}>
-                <h2 id="trending-heading">Trending Now</h2>
+                <h2 id="trending-heading">{name}</h2>
                 <span className={styles.indicator}>
                     <span aria-hidden="true" />
-                    Tech briefing
+                    {subheading || "Tech briefing"}
                 </span>
             </header>
-            <p className={styles.disclosure}>News summaries · Linked to original reporting</p>
-            {stories.length ? (
-                <div ref={view} className={styles.list} data-loop={loop || undefined}>
-                    {(loop ? [-1, 0, 1] : [0]).map((copy) => (
-                        <ol key={copy} aria-hidden={copy !== 0 || undefined}>
-                            {stories.map((story) => (
-                                <li key={story.id}>
-                                    <button
-                                        tabIndex={copy ? -1 : 0}
-                                        className={styles.story}
-                                        aria-haspopup="dialog"
-                                        onClick={(event) => {
-                                            opener.current = event.currentTarget
-                                            setSelected(story)
-                                        }}
-                                    >
-                                        <h3>{story.headline}</h3>
-                                        <p>{story.summary}</p>
-                                        <span className={styles.more}>
-                                            Read the briefing <span aria-hidden="true">↗</span>
-                                        </span>
-                                    </button>
-                                </li>
-                            ))}
-                        </ol>
-                    ))}
+            <p className={styles.disclosure}>
+                {description || "News summaries · Linked to original reporting"}
+            </p>
+            {ready ? (
+                <div ref={view} className={styles.list} tabIndex={0} role="region" aria-label={name}>
+                    <ol>
+                        {stories.map((story) => (
+                            <li key={story.id}>
+                                <button
+                                    className={styles.story}
+                                    aria-haspopup="dialog"
+                                    onClick={(event) => {
+                                        opener.current = event.currentTarget
+                                        setSelected(story)
+                                    }}
+                                >
+                                    <h3>{story.headline}</h3>
+                                    <p>{story.summary}</p>
+                                    <span className={styles.more}>
+                                        Read the briefing <span aria-hidden="true">↗</span>
+                                    </span>
+                                </button>
+                            </li>
+                        ))}
+                        {feedItems.articles.map((item) => (
+                            <li key={item.id}>
+                                <a href={item.href} className={styles.story}>
+                                    <span className={styles.archive}>Article · {item.category}</span>
+                                    <h3>{item.title}</h3>
+                                    <span className={styles.more}>
+                                        {new Date(item.publishedAt).toLocaleDateString("en-GB", {
+                                            day: "numeric",
+                                            month: "short",
+                                            year: "numeric",
+                                        })}{" "}
+                                        · {item.readTime} ↗
+                                    </span>
+                                </a>
+                            </li>
+                        ))}
+                        <li ref={feedItems.marker} className={styles.empty} role="status">
+                            {feedItems.error ? (
+                                <button onClick={feedItems.again}>Try loading articles again</button>
+                            ) : feedItems.done ? (
+                                "You’ve reached the end."
+                            ) : (
+                                "Loading articles…"
+                            )}
+                        </li>
+                    </ol>
                 </div>
             ) : (
                 <p className={styles.empty} role="status">
@@ -145,12 +174,10 @@ export function TrendingNews() {
                         : "Fresh briefings are not available right now. Please check back soon."}
                 </p>
             )}
-            {!!stories.length && (
+            {ready && (
                 <p className={styles.footer}>
-                    {status === "ready"
-                        ? "Updated automatically"
-                        : "Showing recent briefings · Updates temporarily delayed"}
-                    {loop && (
+                    {status === "ready" ? "Briefings & articles" : "Published stories"}
+                    {ready && (
                         <button
                             type="button"
                             className={styles.pause}

@@ -1,3 +1,4 @@
+import { managed } from "../../lib/worker-control.mjs"
 import { newsTopics, verifyNews } from "../../lib/lead-evidence.mjs"
 import { sendDesk, writeJSON, attachSources, reviewStory } from "../../lib/editorial-research.mjs"
 import { headers, valid } from "../../lib/everyday-auth.mjs"
@@ -6,7 +7,7 @@ const MAX_ATTEMPTS = 2
 async function generateVerifiedLead(start, evidence) {
     const draftPrompt = [
         "You are the senior technology editor of Your Tech Hub (https://mytechhub.online).",
-        "No new Lead Story has been published in 72+ hours. Report the one significant, verified event from the supplied notebook within the last 72 hours (such as a major AI release, smartphone/hardware launch, cybersecurity advisory, platform shift, or major African/global tech development).",
+        "Report the one significant, verified event from the supplied notebook within the last 72 hours (such as a major AI release, smartphone/hardware launch, cybersecurity advisory, platform shift, or major African/global tech development).",
         "Exclude every topic already covered in existingTitles. Do NOT fabricate quotes, statistics, prices, dates, or events.",
         "Write an original, authoritative 550–850 word Lead Story in Markdown with clear ## subheadings, crisp editorial voice, and grounded analysis explaining why it matters to everyday readers.",
         "Use the supplied recent manual articles as style examples. Match their headline rhythm, deck, openings, paragraph length, British spelling, Markdown hierarchy, practical Kenyan context where relevant and At a Glance format. Never reuse sentences, invent first-hand experience or import facts from the examples.",
@@ -49,10 +50,11 @@ async function leadFallbackBackground(request, context) {
         return new Response(null, { status: 403 })
     }
     const siteUrl = context?.site?.url || Netlify.env.get("URL") || "https://mytechhub.online"
+    const { manual, job } = JSON.parse(raw)
     const apiUrl = new URL("/api/lead-fallback", siteUrl)
 
     async function callApi(action, values = {}) {
-        const body = JSON.stringify({ action, ...values })
+        const body = JSON.stringify({ action, manual, job, ...values })
         const res = await sendDesk(apiUrl, {
             method: "POST",
             redirect: "error",
@@ -72,7 +74,7 @@ async function leadFallbackBackground(request, context) {
     const start = await callApi("start")
     if (start.skip) {
         console.log("[lead-fallback-background] Skipped:", start.evaluation?.reason || start.reason)
-        return
+        return { message: start.evaluation?.reason || start.reason || "Skipped by editorial rules" }
     }
 
     let topics
@@ -90,16 +92,16 @@ async function leadFallbackBackground(request, context) {
                 ? undefined
                 : await generateVerifiedLead(start, topics[(attempt - 1) % topics.length])
             const result = await callApi("finish", { windowKey: start.windowKey, token: start.token, draft })
-            if (result.skip) return console.log("[lead-fallback-background] Superseded by a newer lead")
+            if (result.skip) return {message:"Superseded by a newer lead"}
             console.log(
                 "[lead-fallback-background] Published automatic Lead Story:",
                 result.title || result.slug,
             )
-            return
+            return {success:true,message:"Lead published"}
         } catch (err) {
             lastError = err
             console.error(`[lead-fallback-background] Attempt ${attempt} failed:`, err?.message || err)
-            if (err.message.includes("API rejected")) break
+            if (err.status || !topics?.[attempt] || err.message==="Automation stopped" || err.message.includes("API rejected")) break
         }
     }
 
@@ -110,5 +112,5 @@ async function leadFallbackBackground(request, context) {
     throw lastError || new Error(reason)
 }
 
-export default leadFallbackBackground
+export default managed(["lead"], leadFallbackBackground)
 export const config = { background: true }

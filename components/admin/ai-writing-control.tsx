@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 
@@ -54,10 +55,10 @@ export function AiWritingControl() {
         <Card className="p-4">
             <div className="flex flex-wrap items-center justify-between gap-4">
                 <div className="max-w-2xl space-y-1">
-                    <h2 className="font-semibold">AI writing</h2>
+                    <h2 className="font-semibold">AI writing</h2><Link href="/admin/editorial" className="text-sm font-medium underline underline-offset-4">Manage AI automation and sections →</Link>
                     <p className="text-sm text-muted-foreground">
                         Everyday Explained, the automatic homepage lead, and AI briefings.
-                        Pausing stops new AI jobs. Jobs already running can finish.
+                        Pausing stops new AI jobs. Requests already sent can finish.
                         Manual publishing and published articles stay available.
                     </p>
                     <p className="text-sm font-medium" role="status">

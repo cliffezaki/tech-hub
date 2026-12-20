@@ -47,7 +47,8 @@ export function evaluateLeadFallbackStatus(
     articles: Pick<Article, "id" | "title" | "status" | "publishedAt" | "scheduledAt" | "demo">[],
     state: LeadFallbackState | null,
     now = Date.now(),
-    promotedAt?: string
+    promotedAt?: string,
+    threshold = LEAD_FALLBACK_HOURS
 ): LeadFallbackEvaluation {
     const qualifying = articles
         .filter((a) => !a.demo && articleVisible(a, now))
@@ -73,7 +74,7 @@ export function evaluateLeadFallbackStatus(
 
     const elapsedMs = Math.max(0, now - newestTs)
     const hoursSinceLast = Math.round((elapsedMs / 3600000) * 10) / 10
-    const due = elapsedMs >= LEAD_FALLBACK_MS
+    const due = elapsedMs >= threshold * 3600000
 
     return {
         due,
@@ -81,8 +82,8 @@ export function evaluateLeadFallbackStatus(
         lastPublishedAt: new Date(newestTs).toISOString(),
         newestArticleTitle: newestArticle?.article.title || state?.lastAutoTitle || null,
         reason: due
-            ? `Last qualifying publication was ${hoursSinceLast}h ago (>= ${LEAD_FALLBACK_HOURS}h threshold).`
-            : `Recent publication ${hoursSinceLast}h ago is within the ${LEAD_FALLBACK_HOURS}h threshold.`,
+            ? `Last qualifying publication was ${hoursSinceLast}h ago (>= ${threshold}h threshold).`
+            : `Recent publication ${hoursSinceLast}h ago is within the ${threshold}h threshold.`,
     }
 }
 

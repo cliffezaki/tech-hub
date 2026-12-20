@@ -1,15 +1,17 @@
+import { getSections } from "@/lib/sections"
 import Link from "next/link"
 import { desk, editionPath } from "@/lib/everyday"
 import { formatDate } from "@/lib/format"
 
 export const metadata = {
     title: "Everyday Explained archive",
-    description: "Every daily explainer published in Everyday Explained on Your Tech Hub.",
+    description: "Every explainer published in Everyday Explained on Your Tech Hub.",
 }
 
 export const revalidate = 3600
 
 export default async function Page() {
+    const s = await getSections()
     const state = await desk()
     return (
         <div className="site-container py-10 md:py-14">
@@ -18,14 +20,14 @@ export default async function Page() {
                     href="/how-stuff-works"
                     className="inline-flex items-center gap-1 text-xs font-semibold uppercase tracking-wider text-brand-red hover:underline"
                 >
-                    ← How Stuff Works
+                    ← {s["how-stuff-works"].name}
                 </Link>
-                <p className="kicker mt-4 text-brand-red">Your daily explainer</p>
+                <p className="kicker mt-4 text-brand-red">{s.everyday.subheading}</p>
                 <h1 className="mt-2 font-serif text-4xl font-bold tracking-tight md:text-5xl">
-                    Everyday Explained
+                    {s.everyday.name}
                 </h1>
                 <p className="mt-3 max-w-2xl text-base leading-relaxed text-muted-foreground md:text-lg">
-                    A little more understanding of the world around you — archived in order of publication.
+                    {s.everyday.description}
                 </p>
                 <p className="mt-3 text-xs text-muted-foreground">
                     {state.editions.length} edition{state.editions.length === 1 ? "" : "s"} published

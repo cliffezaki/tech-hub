@@ -1,3 +1,5 @@
+import { SectionCopy } from "@/components/section-copy"
+import { getSections } from "@/lib/sections"
 import { FittedPreview } from "@/components/everyday-preview"
 import Link from "next/link"
 import { HowItWorksDiagram } from "@/components/how-it-works-diagram"
@@ -16,6 +18,8 @@ export async function EverydayFeature({
     variant = "section",
     primaryHeading = false,
 }: EverydayFeatureProps) {
+    const s = await getSections()
+    if(!s.everyday.visible)return null
     const state = await desk()
     const active = state.editions.find((e) => e.slug === state.active) || state.editions[0]
     if (!active) return null
@@ -35,7 +39,7 @@ export async function EverydayFeature({
             <header className="mb-5 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
                 <div>
                     <div className="flex items-center gap-3">
-                        <p className="kicker text-brand-red">Your daily explainer</p>
+                        <p className="kicker text-brand-red">{s.everyday.subheading}</p>
                         <span aria-hidden="true" className="h-px w-10 bg-brand-red/40" />
                     </div>
                     <HeadingTag
@@ -46,23 +50,23 @@ export async function EverydayFeature({
                                 : "mt-2 font-serif text-3xl font-bold tracking-tight md:text-[2.25rem] md:leading-[1.12]"
                         }
                     >
-                        Everyday Explained
+                        {s.everyday.name}
                     </HeadingTag>
                     <p className="mt-1.5 text-sm text-muted-foreground md:text-[0.95rem]">
-                        A little more understanding of the world around you.
+                        {s.everyday.description}
                     </p>
                 </div>
                 <Link
                     href="/how-stuff-works/everyday-explained"
                     className="inline-flex items-center gap-1 self-start text-sm font-semibold text-brand-red hover:underline sm:self-auto"
                 >
-                    {archive.length > 0 ? `All ${state.editions.length} editions` : "Daily archive"}{" "}
+                    {archive.length > 0 ? `All ${state.editions.length} editions` : "Edition archive"}{" "}
                     <span aria-hidden="true">↗</span>
                 </Link>
             </header>
 
             <article className="border-t-2 border-brand-red border-b border-b-border bg-muted/25 px-5 py-6 sm:px-7 md:px-9 md:py-8">
-                <div className="grid items-start gap-7 lg:grid-cols-12 lg:gap-10">
+                <div className="edition-grid grid items-start gap-7 lg:grid-cols-12 lg:gap-10">
                     <div data-preview-column className={story.imageUrl ? "relative flex min-w-0 flex-col self-stretch lg:col-span-7" : "min-w-0 lg:col-span-10"}>
                         <h2 className="font-serif text-2xl font-bold leading-[1.18] tracking-tight md:text-[1.95rem]">
                             <Link href={href} className="headline-link">
@@ -133,11 +137,11 @@ export async function EverydayFeature({
 
             {archive.length > 1 && variant === "section" && (
                 <div
-                    aria-label="Earlier daily editions"
+                    id="earlier" hidden={!s.earlier.visible} aria-label={s.earlier.name}
                     className="mt-6 border-b border-border pb-6"
                 >
                     <div className="flex items-center justify-between gap-4">
-                        <h3 className="kicker text-muted-foreground">Earlier daily editions</h3>
+                        <h3 className="kicker text-muted-foreground">{s.earlier.name}</h3><SectionCopy item={s.earlier}/>
                         <Link
                             href="/how-stuff-works/everyday-explained"
                             className="text-xs font-semibold text-brand-red hover:underline"

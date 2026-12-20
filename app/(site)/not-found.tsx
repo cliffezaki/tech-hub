@@ -1,9 +1,11 @@
 import Link from "next/link"
 
 import { Button } from "@/components/ui/button"
-import { ARTICLE_SECTIONS, SECTION_META } from "@/lib/types"
+import { getSections } from "@/lib/sections"
+import { ARTICLE_SECTIONS } from "@/lib/types"
 
-export default function NotFound() {
+export default async function NotFound() {
+    const s=await getSections()
     return (
         <div className="site-container flex min-h-[60vh] flex-col items-center justify-center py-20 text-center">
             <p className="kicker text-brand-red">404</p>
@@ -13,10 +15,10 @@ export default function NotFound() {
             </p>
 
             <div className="mt-8 flex flex-wrap justify-center gap-2">
-                {ARTICLE_SECTIONS.map((section) => (
+                {ARTICLE_SECTIONS.filter(id=>s[id].visible).map((section) => (
                     <Link key={section} href={`/${section}`}>
                         <Button variant="outline" size="sm">
-                            {SECTION_META[section].label}
+                            {s[section].name}
                         </Button>
                     </Link>
                 ))}

@@ -72,6 +72,7 @@ const draftArticle = { id: "draft", status: "draft", ownerId: "internal-owner" }
 let actor = null
 let permissions = []
 const articleImports = {
+    "@/lib/placement-store": {readPlacements:async()=>({}),withPlacements:a=>a},
     "next/server": jsonResponse,
     "node:crypto": crypto,
     "@/lib/api": {},

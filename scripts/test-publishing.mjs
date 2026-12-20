@@ -5,8 +5,8 @@ import { tmpdir } from "node:os"
 import path from "node:path"
 import { createRequire } from "node:module"
 import ts from "typescript"
-import everyday from "../netlify/functions/everyday-schedule.mjs"
-import lead from "../netlify/functions/lead-fallback-schedule.mjs"
+import schedule from "../netlify/functions/automation-schedule.mjs"
+import { managed, beforeInference } from "../lib/worker-control.mjs"
 import dailyWorker from "../netlify/functions/everyday-background.mjs"
 import leadWorker from "../netlify/functions/lead-fallback-background.mjs"
 import * as auth from "../lib/everyday-auth.mjs"
@@ -37,7 +37,7 @@ const imports = {
     "@/lib/accounts": { authorized: async () => false },
     "@/lib/api": { requireAdmin: async () => new Response(null, { status: 403 }) },
     "@/lib/everyday-auth.mjs": auth,
-    "@/lib/site": {},
+    "@/lib/site": { getSiteUrl: () => "https://example.test" },
     "@/sample.json": require("../sample.json"),
     "@/lib/supabase-store": { supabaseAttempted: () => false, supabaseConfigured: () => false },
 }
@@ -61,6 +61,8 @@ imports["@/lib/store"] = { getStore: () => store }
 const db = load("@/lib/platform-store")
 const daily = load("@/app/api/everyday-explained/route")
 const fallback = load("@/app/api/lead-fallback/route")
+const automation = load("@/lib/automation")
+const api = load("@/app/api/automation/route")
 const placements = load("@/lib/placement-store")
 const jobs = load("@/lib/publishing-job")
 const context = { site: { url: "https://example.test" } }
@@ -75,6 +77,7 @@ globalThis.fetch = async (url, init) => {
     const req = url instanceof Request ? url : new Request(url, init)
     const { pathname, hostname } = new URL(req.url)
     if (hostname === "example.test") {
+        if (pathname === "/api/automation") return api.POST(req)
         if (pathname === "/api/lead-fallback") return fallback.POST(req)
         if (pathname === "/api/everyday-explained") return daily.POST(req)
         assert.match(pathname, /^\/.netlify\/functions\/(lead-fallback|everyday)-background$/)
@@ -187,12 +190,24 @@ try {
         lastLead: "old",
         pins: { old: ["homepage"], other: [] },
     })
-    await Promise.all([
-        lead(null, context),
-        lead(null, context),
-        everyday(null, context),
-        everyday(null, context),
-    ])
+    const initial = await automation.overview()
+    assert.deepEqual(
+        initial.jobs.map((j) => j.hours),
+        [72, 24, 72, 4],
+    )
+    for (const id of ["trending", "pulse"]) await automation.configure(id, 0, true, 24)
+    const master = load("@/lib/ai-writing")
+    await master.setAiWritingPaused(true)
+    await schedule(null, context)
+    assert.equal(drafts, 0)
+    assert.equal(await automation.dispatch("everyday", true), false)
+    await master.setAiWritingPaused(false)
+    assert.equal(await automation.dispatch("trending", true), false)
+    assert.equal(
+        (await api.POST(new Request(context.site.url, { method: "POST", body: '{"action":"tick"}' }))).status,
+        403,
+    )
+    await Promise.all([schedule(null, context), schedule(null, context)])
     const state = await db.getRecord("lead-fallback", "state")
     assert.equal((await placements.readPlacements()).lastLead, state.lastAutoArticleId)
     assert.match((await store.getArticle(state.lastAutoArticleId)).content, /## Sources/)
@@ -200,11 +215,70 @@ try {
     assert.equal(desk.active, "daily-test")
     assert.equal(desk.editions.length, 2)
     assert.ok(paths.includes("/") && paths.includes("/how-stuff-works/everyday-explained"))
-    await lead(null, context)
-    await everyday(null, context)
+    await schedule(null, context)
+    await schedule(null, context)
     assert.equal((await store.listArticles()).length, 3)
     assert.equal(drafts, 2)
     assert.equal(edits, 1)
+    assert.equal(await automation.dispatch("lead", true), false)
+    const fresh = await automation.overview()
+    assert.ok(fresh.jobs.find((j) => j.id === "lead").success)
+    assert.ok(fresh.jobs.find((j) => j.id === "everyday").success)
+    const dailyJob = await automation.readJob("everyday")
+    assert.equal(await automation.dueAt("everyday", dailyJob), dailyJob.slot + 72 * 3600000)
+    const trending = await automation.readJob("trending")
+    assert.equal(
+        await automation.dueAt("trending", { ...trending, slot: dailyJob.slot }),
+        dailyJob.slot + 24 * 3600000,
+    )
+    await assert.rejects(automation.configure("trending", trending.recordVersion, false, 0))
+    const job = await automation.readJob("pulse")
+    await automation.configure("pulse", job.recordVersion, false, 4)
+    await assert.rejects(automation.configure("pulse", job.recordVersion, true, 4), db.RecordConflict)
+    await db.saveRecord("automation", "pulse", {
+        ...job,
+        paused: false,
+        token: "test",
+        phase: "queued",
+        until: Date.now() + 60000,
+    })
+    const body = JSON.stringify({ id: "pulse", job: "test" })
+    const signed = () =>
+        new Request(context.site.url, {
+            method: "POST",
+            body,
+            headers: auth.headers(process.env.ADMIN_SESSION_SECRET, body),
+        })
+    let calls = 0
+    const simulate = managed(["pulse"], async () => {
+        await beforeInference()
+        calls++
+        await master.setAiWritingPaused(true)
+        await beforeInference()
+        calls++
+    })
+    await simulate(signed(), context)
+    await master.setAiWritingPaused(false)
+    await simulate(signed(), context)
+    assert.equal(calls, 1)
+    assert.equal((await automation.readJob("pulse")).error, "Automation stopped")
+    assert.equal((await automation.readJob("trending")).paused, true)
+    const sections = load("@/lib/sections")
+    const doc = await sections.readSections()
+    const label = "Dispatch"
+    await sections.updateSection("pulse", { ...doc.items.pulse, name: label }, 0)
+    await assert.rejects(sections.updateSection("pulse", doc.items.pulse, 0), db.RecordConflict)
+    delete imports["@/lib/sections"]
+    assert.equal((await load("@/lib/sections").readSections()).items.pulse.name, label)
+    const catalog = load("@/lib/section-catalog")
+    const menu = [
+        { name: "Kenya", href: "/tech-kenya" },
+        { name: "Kenya Tech Pulse", href: catalog.sectionPaths.pulse },
+    ]
+    const renamed = catalog.sectionLinks(menu, (await sections.readSections()).items)
+    assert.equal(renamed[1].name, label)
+    assert.equal(renamed[1].href, menu[1].href)
+    assert.equal((await automation.readJob("pulse")).hours, 24)
     const current = await placements.readPlacements()
     await db.saveRecord("lead-fallback", "state", {})
     await db.saveRecord("editorial", "placements", {

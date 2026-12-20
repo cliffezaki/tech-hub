@@ -1,3 +1,4 @@
+import { getSections } from "@/lib/sections"
 import { EverydayFeature } from "@/components/everyday-feature"
 import { previousEditionAsFeatured } from "@/lib/everyday"
 import { kenyaFeed } from "@/lib/kenya-feed"
@@ -35,7 +36,8 @@ async function leadParagraphs(id: string) {
 }
 
 export async function SectionPage({ section }: { section: ArticleSection }) {
-    const showTicker = section === "news" || section === "reviews" || section === "tech-kenya"
+    const s = await getSections()
+    const showTicker = s.ticker.visible && ["news","reviews","tech-kenya"].includes(section)
     const [articles, ticker] = await Promise.all([
         getSectionArticles(section),
         showTicker ? getTickerArticles(section) : Promise.resolve([]),
@@ -53,7 +55,7 @@ export async function SectionPage({ section }: { section: ArticleSection }) {
             ? [promotedPrevious, ...articles.filter((a) => a.id !== promotedPrevious.id)]
             : articles
     const discovery = published.filter(a => a.section === "news" || a.section === "reviews").slice(0, 7)
-    const kenyaStories = section === "tech-kenya"
+    const kenyaStories = section === "tech-kenya" && s.pulse.visible
         ? (await kenyaFeed().catch(() => [])).map(({ id, headline, summary, publishedAt, paragraphs }) =>
               ({ id, headline, summary, publishedAt, paragraphs }))
         : []
@@ -70,7 +72,8 @@ export async function SectionPage({ section }: { section: ArticleSection }) {
                   .slice(0, 4)
             : []
     const compactHeader = section === "news"
-    const meta = SECTION_META[section]
+    const info=s[section]
+    const meta = {...SECTION_META[section],label:info.name}
     const page = await getPublishedPage(section)
     if (!page) notFound()
 
@@ -81,10 +84,10 @@ export async function SectionPage({ section }: { section: ArticleSection }) {
             {section === "how-stuff-works" || section === "tech-kenya" ? null : compactHeader ? <h1 className="kicker text-brand-red">{meta.label}</h1> : section !== "reviews" && <header className="border-b pb-8">
                 <p className="kicker text-brand-red">{meta.label}</p>
                 <h1 className="mt-3 text-4xl font-black tracking-tight md:text-5xl">
-                    {page.title}
+                    {info.name!==SECTION_META[section].label?info.name:page.title}
                 </h1>
                 <p className="mt-3 max-w-2xl text-lg text-muted-foreground">
-                    {page.excerpt}
+                    {info.description||page.excerpt}
                 </p>
                 {page.content && (
                     <div className="mt-6">
@@ -93,6 +96,9 @@ export async function SectionPage({ section }: { section: ArticleSection }) {
                 )}
             </header>}
 
+            {["reviews","how-stuff-works"].includes(section) && <p className="section-masthead kicker text-brand-red" hidden={info.name===SECTION_META[section].label}>{info.name}</p>}
+            {info.subheading&&section!=="tech-kenya"&&<p className="my-2 font-semibold">{info.subheading}</p>}
+            {info.description&&!["tech-kenya","how-to"].includes(section)&&<p className="my-2 text-muted-foreground">{info.description}</p>}
             <AdSlot slot={section} />
             {explainerArticles.length === 0 && section === "how-stuff-works" ? <EverydayFeature primaryHeading /> : articles.length === 0 && section !== "how-stuff-works" ? (
                 <div className="py-20 text-center">
@@ -106,7 +112,7 @@ export async function SectionPage({ section }: { section: ArticleSection }) {
                     </Link>
                 </div>
             ) : (
-                section === "how-stuff-works" ? <ExplainerCollection articles={explainerArticles} discovery={discovery} published={published} daily={<EverydayFeature primaryHeading />} /> : section === "tech-kenya" ? <TechKenyaPage heroParagraphs={heroParagraphs} articles={articles} kenyaStories={kenyaStories} smartphoneExtras={smartphoneExtras} subtitle={page.excerpt || meta.subtitle} /> : section === "how-to" ? <ArticleCollection articles={articles} leadLayout /> : section === "reviews" ? <ReviewCollection articles={articles} /> : <SectionCollection kenyaStories={kenyaStories} articles={articles} section={section} />
+                section === "how-stuff-works" ? <ExplainerCollection articles={explainerArticles} discovery={discovery} published={published} daily={<EverydayFeature primaryHeading />} /> : section === "tech-kenya" ? <TechKenyaPage heroParagraphs={heroParagraphs} articles={articles} kenyaStories={kenyaStories} smartphoneExtras={smartphoneExtras} subtitle={info.description || page.excerpt || meta.subtitle} /> : section === "how-to" ? <ArticleCollection articles={articles} leadLayout /> : section === "reviews" ? <ReviewCollection articles={articles} /> : <SectionCollection kenyaStories={kenyaStories} articles={articles} section={section} />
             )}
         </div>
         </>

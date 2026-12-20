@@ -1,4 +1,6 @@
 "use client"
+import { SectionCopy } from "@/components/section-copy"
+import { useSections } from "@/components/section-context"
 
 import { headlineVariables } from "@/lib/title-typography"
 import { formatDate } from "@/lib/format"
@@ -51,6 +53,7 @@ export function ExplainerCollection({
     discovery?: ArticleSummary[]
     published?: ArticleSummary[]
 }) {
+    const s = useSections()
     const { hero, topics, explore, cards: availableCards, collections } = explainerLayout(articles)
     const [count, setCount] = useState(4)
     const [announcement, setAnnouncement] = useState("")
@@ -132,9 +135,9 @@ export function ExplainerCollection({
             {daily}
 
             {/* 2. Featured How Stuff Works Explainer immediately below */}
-            <section aria-label="Featured explainer" className={daily ? "border-t border-border pt-10 md:pt-12" : ""}>
+            <section id="explainer" hidden={!s.explainer.visible} aria-label={s.explainer.name} className={daily ? "border-t border-border pt-10 md:pt-12" : ""}>
                 <div className="mb-5 flex items-center gap-3">
-                    <p className="kicker text-brand-red">Featured explainer</p>
+                    <p className="kicker text-brand-red">{s.explainer.name}</p><SectionCopy item={s.explainer}/>
                     <span aria-hidden="true" className="h-px flex-1 bg-border" />
                 </div>
 
@@ -170,9 +173,9 @@ export function ExplainerCollection({
                             </span>
                         </Link>
 
-                        {!!related.length && (
+                        {s.related.visible && !!related.length && (
                             <section className="mt-7 border-t border-border pt-4">
-                                <h3 className="kicker text-muted-foreground">Related explainers</h3>
+                                <h3 className="kicker text-muted-foreground" id="related">{s.related.name}</h3><SectionCopy item={s.related}/>
                                 <div className="explainer-links">
                                     {related.map((article) => (
                                         <Link
@@ -217,14 +220,14 @@ export function ExplainerCollection({
             </section>
 
             {/* 3. Topic Navigation & Editorial Highlights */}
-            {(topics.length > 0 || explore.length > 0) && (
-                <section aria-label="Browse by topic" className="border-t border-border pt-10 has-[+section[data-across]]:mb-8!">
+            {s.subjects.visible && (topics.length > 0 || explore.length > 0) && (
+                <section id="subjects" aria-label={s.subjects.name} className="border-t border-border pt-10 has-[+section[data-across]]:mb-8!">
                     <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
                         <div>
-                            <p className="kicker text-brand-red">Topics</p>
+                            <p className="kicker text-brand-red">{s.subjects.subheading}</p>
                             <h2 className="mt-1.5 font-serif text-2xl font-bold md:text-3xl">
-                                Browse by subject
-                            </h2>
+                                {s.subjects.name}
+                            </h2><p className="text-sm text-muted-foreground">{s.subjects.description}</p>
                         </div>
                         <Link
                             href="/search?section=how-stuff-works"
@@ -262,11 +265,11 @@ export function ExplainerCollection({
             )}
 
             {/* 4. Explainer Library */}
-            {!!cards.length && (
-                <section aria-label="Explainer library" className="border-t border-border pt-10">
+            {s.library.visible && !!cards.length && (
+                <section id="library" aria-label={s.library.name} className="border-t border-border pt-10">
                     <SectionHeading
-                        title="Explainer library"
-                        subtitle="Recent and foundational guides across technology and everyday science"
+                        title={s.library.name} subheading={s.library.subheading}
+                        subtitle={s.library.description}
                     />
                     <div
                         ref={grid}
@@ -296,11 +299,11 @@ export function ExplainerCollection({
             )}
 
             {/* 5. Topic Collections */}
-            {!!collections.length && (
-                <section aria-label="Topic Collections" className="border-t border-border pt-10">
+            {s.collections.visible && !!collections.length && (
+                <section id="collections" aria-label={s.collections.name} className="border-t border-border pt-10">
                     <SectionHeading
-                        title="Topic collections"
-                        subtitle="Curated reading paths grouped by subject"
+                        title={s.collections.name} subheading={s.collections.subheading}
+                        subtitle={s.collections.description||"Curated reading paths grouped by subject"}
                     />
                     <div
                         className={`grid items-start gap-10 ${collections.length > 1 ? "md:grid-cols-2" : ""}`}
@@ -336,11 +339,11 @@ export function ExplainerCollection({
             )}
 
             {/* 6. Further reading from across Your Tech Hub (kept restrained at the foot) */}
-            {!!discovery.length && (
-                <section data-across aria-label="More from Your Tech Hub">
+            {s.across.visible && !!discovery.length && (
+                <section id="across" data-across aria-label={s.across.name}>
                     <SectionHeading
-                        title="Also across Your Tech Hub"
-                        subtitle="Latest reporting and reviews from the newsroom"
+                        title={s.across.name} subheading={s.across.subheading}
+                        subtitle={s.across.description}
                     />
                     <div className="grid items-start gap-8 md:grid-cols-12">
                         <figure className="md:col-span-6">

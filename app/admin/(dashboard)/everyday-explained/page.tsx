@@ -42,7 +42,7 @@ export default function Page() {
         <h1 className="text-3xl font-bold">Everyday Explained</h1>
         <p role="status">{notice}</p>
         {view && <>
-            <p>{view.state.paused ? "Automatic updates paused for this section." : "Automatic updates follow the daily schedule."}{view.state.pinUntil && " Pinned through " + view.state.pinUntil + "."}</p>
+            <p>{view.state.paused ? "Automatic updates paused for this section." : "Automatic updates follow the configured schedule."}{view.state.pinUntil && " Pinned through " + view.state.pinUntil + "."}</p>
             {view.status && <p>{view.status.message} {view.status.at}</p>}
             <div className="flex flex-wrap gap-2">
                 <Button asChild><Link href={editor}>Open working draft</Link></Button>

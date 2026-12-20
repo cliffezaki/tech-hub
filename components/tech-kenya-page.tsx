@@ -1,4 +1,6 @@
 "use client"
+import { SectionCopy } from "@/components/section-copy"
+import { useSections } from "@/components/section-context"
 
 import { useRef, useState } from "react"
 import Link from "next/link"
@@ -12,7 +14,7 @@ import {
     classifyKenyaTopic,
     groupTechKenyaByTopic,
     KENYA_TOPICS,
-    topicLabelFor,
+    type KenyaTopicId,
 } from "@/lib/kenya-topics"
 import type { ArticleSummary } from "@/lib/types"
 
@@ -42,6 +44,8 @@ export function TechKenyaPage({
     smartphoneExtras = [],
     subtitle,
 }: TechKenyaPageProps) {
+    const s = useSections()
+    const topicLabelFor=(id:KenyaTopicId)=>s[id].nav || s[id].name
     const dialog = useRef<HTMLDialogElement>(null)
     const [activeBriefing, setActiveBriefing] = useState<KenyaStory | null>(null)
     const [selectedCategory, setSelectedCategory] = useState("all")
@@ -68,7 +72,7 @@ export function TechKenyaPage({
     ].slice(0, 4)
     const smartphoneBriefings = smartphoneBucket.briefings
 
-    const otherTopics = topicBuckets.filter((b) => b.meta.id !== "smartphones")
+    const otherTopics = topicBuckets.filter((b) => b.meta.id !== "smartphones"&&s[b.meta.id].visible).sort((a,b)=>s[a.meta.id].order-s[b.meta.id].order)
 
     const categories = [...new Set(articles.map((a) => a.category))]
     const archivePool = articles.filter(
@@ -87,11 +91,11 @@ export function TechKenyaPage({
                 <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
                     <div className="max-w-2xl">
                         <div className="flex items-center gap-3">
-                            <p className="kicker text-brand-red">Your Tech Hub · Nairobi</p>
+                            <p className="kicker text-brand-red">{s["tech-kenya"].subheading||"Your Tech Hub · Nairobi"}</p>
                             <span aria-hidden="true" className="h-px w-8 bg-brand-red/40" />
                         </div>
                         <h1 className="mt-2 font-serif text-3xl font-bold tracking-tight md:text-[2.65rem] md:leading-[1.08]">
-                            Kenya Technology News
+                            {s["tech-kenya"].name==="Kenya"?"Kenya Technology News":s["tech-kenya"].name}
                         </h1>
                         <p className="mt-2 text-sm leading-relaxed text-muted-foreground md:text-base">
                             {subtitle ||
@@ -103,13 +107,13 @@ export function TechKenyaPage({
                         aria-label="Tech Kenya topics"
                         className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border/70 pt-3 text-xs font-medium lg:border-t-0 lg:pt-0"
                     >
-                        {KENYA_TOPICS.map((topic) => (
+                        {KENYA_TOPICS.filter(t=>s[t.id].visible&&(t.id==="smartphones"||s.landscape.visible)).sort((a,b)=>s[a.id].order-s[b.id].order).map((topic) => (
                             <a
                                 key={topic.id}
                                 href={`#topic-${topic.id}`}
                                 className="text-muted-foreground transition-colors hover:text-brand-red"
                             >
-                                {topic.shortLabel}
+                                {s[topic.id].nav|| (s[topic.id].name===topic.label?topic.shortLabel:s[topic.id].name)}
                             </a>
                         ))}
                     </nav>
@@ -189,12 +193,12 @@ export function TechKenyaPage({
                             </Link>
                         </article>
 
-                        {supporting.length > 0 && (
+                        {s.kenyaDesk.visible && supporting.length > 0 && (
                             <aside
                                 aria-label="Recent Tech Kenya stories"
                                 className="min-w-0 border-t border-border pt-6 lg:col-span-4 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0"
                             >
-                                <p className="kicker text-brand-red">Latest from the desk</p>
+                                <p className="kicker text-brand-red" id="kenya-desk">{s.kenyaDesk.name}</p><SectionCopy item={s.kenyaDesk}/>
                                 <div className="mt-4 divide-y divide-border">
                                     {supporting.map((article) => (
                                         <article key={article.id} className="py-4 first:pt-0 last:pb-0">
@@ -237,18 +241,17 @@ export function TechKenyaPage({
                     <header className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
                         <div>
                             <div className="flex items-center gap-3">
-                                <p className="kicker text-brand-red">Daily Automated Briefing</p>
+                                <p className="kicker text-brand-red">{s.pulse.subheading}</p>
                                 <span aria-hidden="true" className="h-px w-8 bg-brand-red/40" />
                             </div>
                             <h2
                                 id="kenya-pulse-heading"
                                 className="mt-1.5 font-serif text-2xl font-bold tracking-tight md:text-3xl"
                             >
-                                Kenya Tech Pulse
+                                {s.pulse.name}
                             </h2>
                             <p className="mt-1 text-sm text-muted-foreground">
-                                Verified developments across Kenya’s mobile, telecom, startup, and
-                                digital markets.
+                                {s.pulse.description}
                             </p>
                         </div>
                         {latestPulseDate && (
@@ -328,7 +331,7 @@ export function TechKenyaPage({
                             <div>
                                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
                                     <span className="kicker text-brand-red">
-                                        Kenya Tech Pulse ·{" "}
+                                        {s.pulse.name} ·{" "}
                                         {topicLabelFor(
                                             classifyKenyaTopic(
                                                 `${activeBriefing.headline} ${activeBriefing.summary}`
@@ -363,22 +366,21 @@ export function TechKenyaPage({
 
             {/* 4. Prominent Smartphones & Devices Spotlight */}
             <section
-                id="topic-smartphones"
+                hidden={!s.smartphones.visible} id="topic-smartphones"
                 aria-labelledby="smartphones-heading"
                 className="scroll-mt-20 border-t border-border pt-10"
             >
                 <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
                     <div>
-                        <p className="kicker text-brand-red">Mobile Market in Kenya</p>
+                        <p className="kicker text-brand-red">{s.smartphones.subheading}</p>
                         <h2
                             id="smartphones-heading"
                             className="mt-1.5 font-serif text-2xl font-bold tracking-tight md:text-3xl"
                         >
-                            Smartphones &amp; Devices
+                            {s.smartphones.name}
                         </h2>
                         <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-                            Launches, Kenyan pricing and availability, hardware comparisons, and
-                            Android &amp; iOS updates that matter to local buyers.
+                            {s.smartphones.description}
                         </p>
                     </div>
                     <Link
@@ -495,7 +497,7 @@ export function TechKenyaPage({
                                     key={briefing.id}
                                     className="py-4 first:pt-0 last:pb-0"
                                 >
-                                    <p className="kicker text-brand-red">Kenya Tech Pulse</p>
+                                    <p className="kicker text-brand-red">{s.pulse.name}</p>
                                     <h3 className="mt-1 font-serif text-base font-bold leading-snug">
                                         <button
                                             type="button"
@@ -517,19 +519,19 @@ export function TechKenyaPage({
                 ) : (
                     <p className="mt-6 border-t border-border pt-5 text-sm text-muted-foreground">
                         Verified Kenyan smartphone launches, local pricing, and device reviews
-                        appear here automatically as Kenya Tech Pulse and the editorial desk
+                        appear here automatically as {s.pulse.name} and the editorial desk
                         publish new coverage.
                     </p>
                 )}
             </section>
 
             {/* 5. Explore Technology by Topic (4 Additional Beats with Varied Editorial Treatments) */}
-            <section aria-label="Explore Kenyan technology by topic" className="border-t border-border pt-10">
+            <section id="landscape" hidden={!s.landscape.visible} aria-label="Explore Kenyan technology by topic" className="border-t border-border pt-10">
                 <div className="mb-8">
-                    <p className="kicker text-brand-red">Explore by Topic</p>
+                    <p className="kicker text-brand-red">{s.landscape.subheading}</p>
                     <h2 className="mt-1.5 font-serif text-2xl font-bold tracking-tight md:text-3xl">
-                        Inside Kenya’s technology landscape
-                    </h2>
+                        {s.landscape.name}
+                    </h2>{s.landscape.description&&<p className="my-2 text-sm">{s.landscape.description}</p>}
                 </div>
 
                 <div className="grid gap-10 md:grid-cols-2">
@@ -547,10 +549,10 @@ export function TechKenyaPage({
                                         id={`heading-${meta.id}`}
                                         className="font-serif text-xl font-bold md:text-2xl"
                                     >
-                                        {meta.label}
+                                        {s[meta.id].name}
                                     </h3>
                                     <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                                        {meta.description}
+                                        {s[meta.id].subheading&&<strong className="block">{s[meta.id].subheading}</strong>}{s[meta.id].description}
                                     </p>
                                 </div>
 
@@ -591,7 +593,7 @@ export function TechKenyaPage({
                                                     className="py-4 first:pt-0 last:pb-0"
                                                 >
                                                     <p className="kicker text-brand-red">
-                                                        Kenya Tech Pulse
+                                                        {s.pulse.name}
                                                     </p>
                                                     <h4 className="mt-1 font-serif text-base font-bold leading-snug">
                                                         <button
@@ -612,7 +614,7 @@ export function TechKenyaPage({
                                     </div>
                                 ) : (
                                     <p className="mt-4 text-sm text-muted-foreground">
-                                        New verified stories in {meta.label} will appear here as
+                                        New verified stories in {s[meta.id].name} will appear here as
                                         they are published.{" "}
                                         <Link
                                             href={`/search?q=${encodeURIComponent(meta.shortLabel)}`}
@@ -629,14 +631,14 @@ export function TechKenyaPage({
             </section>
 
             {/* 6. Complete Tech Kenya Archive (Filterable) */}
-            {articles.length > 0 && (
-                <section aria-label="All Tech Kenya articles" className="border-t border-border pt-10">
+            {s.kenyaArchive.visible && articles.length > 0 && (
+                <section id="kenya-archive" aria-label={s.kenyaArchive.name} className="border-t border-border pt-10">
                     <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
                         <div>
-                            <p className="kicker text-brand-red">Archive</p>
+                            <p className="kicker text-brand-red">{s.kenyaArchive.subheading}</p>
                             <h2 className="mt-1 font-serif text-2xl font-bold">
-                                All Tech Kenya reporting
-                            </h2>
+                                {s.kenyaArchive.name}
+                            </h2>{s.kenyaArchive.description&&<p className="my-2 text-sm">{s.kenyaArchive.description}</p>}
                         </div>
                         <div className="flex flex-wrap items-center gap-2">
                             <button

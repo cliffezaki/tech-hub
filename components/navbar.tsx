@@ -31,10 +31,10 @@ const defaults: Item[] = [
         menu: "main",
     },
 ]
-export function Navbar({ siteName = "Tech Hub", identity }: { siteName?: string; identity?: LogoSettings }) {
+export function Navbar({ siteName = "Tech Hub", identity,links }: { links?:Item[]; siteName?: string; identity?: LogoSettings }) {
     const [open, setOpen] = useState(false)
     const [closing, setClosing] = useState(false)
-    const [items, setItems] = useState(defaults)
+    const items=links||defaults
     const [staff, setStaff] = useState(false)
     const [signedIn, setSignedIn] = useState(false)
     const more = useRef<HTMLDetailsElement>(null)
@@ -53,13 +53,6 @@ export function Navbar({ siteName = "Tech Hub", identity }: { siteName?: string;
     const primaryHrefs = new Set(["/", ...ARTICLE_SECTIONS.map((s) => `/${s}`)])
     const logo = <SiteLogo settings={identity || { siteName, logoLight: "", logoDark: "", logoSame: "true", logoWidth: "150" }} />
     useEffect(() => {
-        fetch("/api/public/navigation")
-            .then((r) => r.json())
-            .then((d) => {
-                if (Array.isArray(d) && d.some((i) => i.menu === "main"))
-                    setItems(d.filter((i) => i.menu === "main"))
-            })
-            .catch(() => {})
         let version = 0
         function sync() {
         const request = ++version
@@ -159,7 +152,7 @@ export function Navbar({ siteName = "Tech Hub", identity }: { siteName?: string;
                                             : "whitespace-nowrap text-sm font-medium text-muted-foreground hover:text-foreground"
                                     }
                                 >
-                                    {i.href === "/tech-kenya" ? "Kenya" : i.name}
+                                    {i.name}
                                 </Link>
                             ))}
                     </nav>
@@ -211,12 +204,12 @@ export function Navbar({ siteName = "Tech Hub", identity }: { siteName?: string;
                                 .filter((i) => !i.hidden && !secondary.has(i.href))
                                 .map((i) => (
                                     <Link
-                                        className="border-b py-3 text-lg font-semibold"
+                                        aria-current={path===i.href?"page":undefined} className="border-b py-3 text-lg font-semibold"
                                         href={i.href}
                                         key={i.id}
                                         onClick={() => setClosing(true)}
                                     >
-                                        {i.href === "/tech-kenya" ? "Kenya" : i.name}
+                                        {i.name}
                                     </Link>
                                 ))}
                             {items.some(i => !i.hidden && secondary.has(i.href)) && <details ref={more} className="border-b" onPointerLeave={e=>{if(e.pointerType==="mouse" && !pinned.current)e.currentTarget.open=false}} onPointerEnter={event => { if (event.pointerType === "mouse") event.currentTarget.open = true }}>

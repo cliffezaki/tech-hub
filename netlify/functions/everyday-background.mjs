@@ -1,3 +1,4 @@
+import { managed } from "../../lib/worker-control.mjs"
 import { sendDesk, gather, writeJSON, attachSources, reviewStory } from "../../lib/editorial-research.mjs"
 import { headers, valid } from "../../lib/everyday-auth.mjs"
 
@@ -10,7 +11,7 @@ const TOPIC_PILLARS = [
     "measurement, timekeeping, and everyday precision (quartz watches, atomic clocks, barometers, barcode scanners, RFID)",
 ]
 
-const MAX_ATTEMPTS = 3
+const MAX_ATTEMPTS = 2
 
 function countWords(paragraphs) {
     return paragraphs.join(" ").trim().split(/\s+/).filter(Boolean).length
@@ -107,7 +108,7 @@ async function everydayBackground(request, context) {
         console.log(
             "[everyday-background] Skipped daily job (already published, paused, pinned, or in progress)",
         )
-        return
+        return { message: start.evaluation?.reason || start.reason || "Skipped by editorial rules" }
     }
 
     let lastError = null
@@ -121,16 +122,16 @@ async function everydayBackground(request, context) {
                 date: start.date,
                 story: verifiedStory,
             })
-            if (result.skip) return console.log("[everyday-background] Edition superseded")
+            if (result.skip) return {message:"Edition superseded"}
             console.log(`[everyday-background] Successfully completed ${mode} job: "${verifiedStory.title}"`)
-            return
+            return {success:true,message:mode==="daily"?"Edition published":"Draft ready"}
         } catch (error) {
             lastError = error
             console.error(
                 `[everyday-background] Attempt ${attempt}/${MAX_ATTEMPTS} failed:`,
                 error?.message || error,
             )
-            if (Date.now() > deadline || error.message.includes("Editorial desk rejected")) break
+            if (error.status || error.message==="Automation stopped" || Date.now() > deadline || error.message.includes("Editorial desk rejected")) break
             if (attempt < MAX_ATTEMPTS) {
                 await sleep(attempt * 3000)
             }
@@ -144,4 +145,4 @@ async function everydayBackground(request, context) {
     throw lastError || new Error(reason)
 }
 
-export default everydayBackground
+export default managed(["everyday"], everydayBackground)

@@ -105,6 +105,7 @@ assert.equal((await storage.getRecord("subscriptions",id)).active,false)
 const state = await load("lib/reader-state.ts",{"@/lib/platform-store":storage})
 let actor = {id:"alice",name:"Alice",email:"alice@example.test"},sameOrigin=true
 const reader = await load("app/api/reader/route.ts",{
+    "@/lib/everyday":{readerEditions:async()=>[]},
     "next/server":{NextResponse:{json:(data,init={})=>({data,status:init.status||200,headers:init.headers})}},
     "@/lib/accounts":{currentUser:async()=>actor,sameOrigin:async()=>sameOrigin,throttle:async()=>true},
     "@/lib/request-security":security,"@/lib/content":{getAllArticleSummaries:async()=>[{id:"public-story",category:"Security",tags:["Privacy"]}]},

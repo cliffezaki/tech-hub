@@ -1,3 +1,4 @@
+import { getSections } from "@/lib/sections"
 import { headlineStyle } from "@/lib/title-typography"
 import { ReadingGuide } from "@/components/reading-guide"
 import { topicSlug } from "@/lib/topics"
@@ -39,7 +40,8 @@ export async function ArticleDetailPage({
     }
 
     const related = await getRelatedArticles(article)
-    const meta = SECTION_META[section]
+    const s = await getSections()
+    const meta = {...SECTION_META[section],label:s[section].name}
 
     // Helps Google show the headline, author, and image in search results.
     const structuredData = {
@@ -72,7 +74,7 @@ export async function ArticleDetailPage({
                 { "@type": "ListItem", position: 3, name: article.title, item: `${getSiteUrl()}${article.href}` },
             ] }).replace(/</g, "\\u003c") }} />
             <AdSlot slot="article-top" />
-            <article className="site-container py-8 md:py-12">
+            <article className="reading-page site-container py-8 md:py-12">
                 <Link
                     href={`/${section}`}
                     className="inline-flex items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground"
@@ -83,7 +85,7 @@ export async function ArticleDetailPage({
 
                 <header className="mx-auto mt-6 max-w-3xl">
                     <span className="kicker text-brand-red">
-                        {article.category}
+                        {edition?s.everyday.name:article.category}
                     </span>
                     {article.demo && (
                         <p className="mt-3 rounded border bg-muted/30 p-3 text-sm">

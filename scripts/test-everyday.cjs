@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- CommonJS harness for transpiled TypeScript */
 const assert=require("node:assert/strict")
 const fs=require("node:fs")
 const vm=require("node:vm")
@@ -37,7 +38,7 @@ function load(file,imports){
     const jobs=load("lib/publishing-job.ts",{"server-only":{},"@/lib/platform-store":storage})
     let masterPaused=false
     const route=load("app/api/everyday-explained/route.ts",{"next/cache":{revalidatePath(p){revalidated.push(p)}},
-        "@/lib/everyday-copy":copy,"@/lib/ai-writing":{aiWritingPaused:async()=>masterPaused},"@/lib/accounts":{authorized:async()=>false},"@/lib/api":{requireAdmin:async()=>new Response(null,{status:403}),PRIVATE_RESPONSE_HEADERS:{}},
+        "@/lib/automation":{readJob:async()=>({paused:(await lib.desk()).paused})},"@/lib/everyday-copy":copy,"@/lib/ai-writing":{aiWritingPaused:async()=>masterPaused},"@/lib/accounts":{authorized:async()=>false},"@/lib/api":{requireAdmin:async()=>new Response(null,{status:403}),PRIVATE_RESPONSE_HEADERS:{}},
         "@/lib/platform-store":storage,"@/lib/site":{},"@/lib/publishing-job":jobs,"@/lib/everyday-auth.mjs":auth,"@/lib/everyday":lib})
     process.env.ADMIN_SESSION_SECRET="local-test-only"
     async function post(input,signed=true){

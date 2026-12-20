@@ -1,30 +1,30 @@
-# Trending news
+# Trending Now and AI scheduling
 
-Replaces only the homepage's first secondary ArticleCard. `secondary.slice(1)` retains the lower recommendations and their existing ArticleCard rendering. Individual article pages are unchanged.
+## Reading
 
-## Infrastructure and activation
+The homepage reads the last verified Trending feed once. The read route returns up to five source-checked summaries. Cached browser briefings are used if that request fails. The list never replaces itself on a timer. Native scrolling, the pause control and the briefing dialog share a single viewport. Near the end, the client requests the next eight published links from `/api/discover`. Each page has a publication time and ID cursor. The last response has a null cursor. Append-only rendering preserves the reader’s position.
 
-- Existing Next.js and Netlify deployment; no new npm dependencies.
-- Existing private Supabase `cms_records` table, under the new `trending` collection. No migration, public database access or RLS changes are needed.
-- Uses Netlify AI Gateway through the official OpenAI SDK and runtime-injected provider credentials. The default model is gpt-4.1-mini, confirmed in the live provider catalogue. No separate API key is needed on an eligible Netlify plan with AI Features enabled. Usage consumes existing Netlify credits; no plan change or recharge is configured. TRENDING_AI_MODEL can override the model; a project OPENAI_API_KEY overrides gateway injection.
-- Existing SUPABASE_URL, SUPABASE_SECRET_KEY and ADMIN_SESSION_SECRET must include Functions scope. The schedule uses a purpose-specific, short-lived HMAC derived from the existing session secret; it never transmits that secret.
-- The scheduler checks every five minutes, including initial population. The database rate limit allows generation no more than once every 110 minutes. Netlify schedules run only on the published deploy, not preview branches. No ChatGPT reminder or visitor-triggered generation is involved.
-- Until the first verified batch is available, visitors see an honest unavailable state, never fabricated placeholder news.
-
-## Processing and costs
-
-Four fixed publisher feeds (BBC Technology, The Verge, TechCrunch and Ars Technica) are fetched concurrently with size/time limits and no redirects. Only HTTPS article URLs on those publishers' allowlisted domains are retained. XML entities/DTDs are rejected. Excerpts older than 36 hours, undated items, thin evidence, deals and off-topic items are skipped. At most 48 excerpts, each bounded to 1,800 characters, reach the model. No full article scraping or paywall bypass.
-
-The editor groups coverage of the same event, prioritizes significant developments and targets seven original summaries, and at least four whenever enough evidence is available. Two publishers are preferred. One allowlisted publisher is accepted only with at least 90 words of supporting evidence and explicit attribution in the summary. A separate verification pass must approve every statement against supplied excerpts. Length, source identity, numeric grounding, repeated sources, headline overlap and copied 12-word runs are checked locally. This reduces risk; automated checks cannot guarantee perfect accuracy or legal clearance. Review publishers' feed reuse terms before commercial activation.
-
-At most three AI requests per attempt (one bounded repair pass when fewer than four drafts validate) (6,000 completion tokens each), with a 110-minute minimum between attempts and a database lease against overlapping runs. An unchanged source fingerprint skips generation. At most 12 scheduled attempts daily, usually fewer AI calls. Provider token costs depend on the chosen model; set a provider budget before activation. No paid news API subscription is required by this implementation.
-
-Verified batches merge into a rolling feed of up to seven items. Matching source URLs, story IDs and similar headlines update the existing item; new stories replace the oldest at capacity. Source publication dates determine newest-first order. Four compact rows fit the fixed-height card, with remaining rows available by vertical scrolling. A minimum of four is a target, never permission to invent or retain expired stories. The snapshot is atomically replaced only after a nonempty verified batch. Failures retain recent output; stories expire based on original source publication dates, at 48 hours, not renewed by polling. Summaries are stored in Supabase and browsers poll every five minutes; reads never regenerate news. After six hours without a new batch, the feed says updates are delayed. No public endpoint accepts generation requests or user-supplied source URLs.
+Sanity supplies a bounded projection with one lookahead row. The Everyday Explained desk contributes publication metadata from its existing edition index, without loading saved revisions. The development file store reads the local JSON files. The client filters duplicate links, IDs and normalised titles. The archive endpoint has a short public cache lifetime and no generation path.
 
 ## Operations
 
-Netlify function logs report configuration absence, refresh outcome or failure without source content or credentials. The private `trending/attempt` record stores the latest run status; `feed`, `processed` and `lock` hold bounded state. Repeated failures do not overwrite the last good feed. Investigate feed outages, provider limits or storage configuration, then use Run now after the minimum attempt interval. Removing OPENAI_API_KEY disables generation without deleting content.
+Use **Dashboard → Editorial controls**. The only scheduled function is `automation-schedule`, at the start of each UTC hour. It calls the signed automation controller. Settings reads, site visits, application startup and builds do not dispatch jobs.
 
-## Validation
+| Workflow | Default hours | Worker |
+| --- | ---: | --- |
+| Homepage lead | 72 | lead-fallback-background |
+| Trending Now | 24 | trending-refresh-background |
+| Everyday Explained | 72 | everyday-background |
+| Kenya Tech Pulse | 4 | trending-refresh-background |
 
-Run `node scripts/test-trending.mjs`, `npm run typecheck` and `npm run build`. Browser checks: narrow/wide layouts, both themes, no image/date output, source links, Escape/backdrop/close button, focus returning to the clicked headline, background scroll restored, loading/empty/delayed states. Live generation uses runtime-injected gateway credentials; mocks do not establish live factual accuracy or provider compatibility.
+The two briefing workflows share code but have separate reservations and source checks. The worker runs only the requested desk. Beyond the Headlines, Also worth reading, article lists and topic collections use existing content. Register future AI workflows in `lib/automation.ts`, route them through `managed` and call `beforeInference` before each paid step. Report actual provider token usage through `recordUsage`.
+
+The server uses the existing private Supabase `cms_records` table. Settings and run state use `automation/<workflow>`. The master switch remains at `editorial-controls/ai-writing`. The original Everyday pause is read until its new control record exists. A claim or version-checked update reserves a job before dispatch. A 16-minute lease and one-time start prevent overlapping workers. An interrupted attempt consumes its scheduling slot. Manual requests are limited to one per 15 minutes per workflow and move the next slot. The lead freshness check and editorial pin rules still protect publication. The Everyday editor’s draft button creates a draft. Generate now in Editorial controls can publish.
+
+Paused jobs keep published content. Workers recheck permission before each provider call. Requests already in flight may incur charges. The panel shows reported tokens when available. Never interpret a missing usage field as zero cost.
+
+The existing Functions-scoped Supabase credentials and session secret, canonical site URL, Sanity credentials and Netlify AI Gateway configuration are required in production. Do not expose private keys to the browser. Do not run a second scheduler for these functions.
+
+## Verification
+
+Run `node scripts/test-publishing.mjs`, `node scripts/test-discovery.mjs`, `node scripts/test-trending.mjs` and `node scripts/test-kenya-depth.mjs`. The publishing test exercises signed callbacks against temporary local storage and simulated providers. Use `npm run typecheck` and `npm run build` before release.

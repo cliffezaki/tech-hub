@@ -93,11 +93,13 @@ function isPublished(article: Article) {
 }
 
 /** Every public read goes through here, so drafts can never leak onto the live site. */
-const getPublishedArticles = cache(async (): Promise<Article[]> => {
-    const articles = await getStore().listArticles(false)
-    const placements = await readPlacements()
-    return articles.map(a=>withPlacements(a,placements)).filter(isPublished).sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt))
+const getPublicCollection = cache(async () => {
+    const store=getStore()
+    const articles = await (store.publicSummaries?.() ?? store.listArticles(false))
+    const placements = await readPlacements(articles)
+    return {placements,articles:articles.map(a=>withPlacements(a,placements)).filter(isPublished).sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt))}
 })
+async function getPublishedArticles(){return (await getPublicCollection()).articles}
 
 export async function getSectionArticles(
     section: ArticleSection
@@ -111,7 +113,9 @@ export async function getSectionArticles(
 
 // Reuse the published snapshot that determined the section lead, including pin overrides.
 export async function publishedBody(id: string): Promise<string> {
-    return (await getPublishedArticles()).find(article => article.id === id)?.content || ""
+    const article=(await getPublishedArticles()).find(article => article.id === id)
+    if (!article || article.content) return article?.content||""
+    return (await getStore().getArticle(id,false))?.content||""
 }
 
 export async function getLatestArticles(limit = 12): Promise<ArticleSummary[]> {
@@ -288,13 +292,8 @@ function selectHowStuffWorksSpotlight(
 }
 
 export async function getHomepageContent(): Promise<HomepageContent> {
-    const store = getStore()
-    const [articles, settings] = await Promise.all([
-        getPublishedArticles(),
-        store.getSettings(),
-    ])
+    const [{articles,placements},settings]=await Promise.all([getPublicCollection(),getSiteSettings()])
     const summaries = articles.map(toSummary)
-    const placements = await readPlacements()
     const featuredAll = pinnedFirst(summaries, "homepage:featured").filter(a=>a.featured)
     const lead = summaries.find(a=>a.pinnedAreas?.includes("homepage")) || featuredAll[0] || summaries[0] || null
     const used = new Set<string>(lead ? [lead.id] : [])
@@ -306,10 +305,20 @@ export async function getHomepageContent(): Promise<HomepageContent> {
 
     secondary.forEach((article) => used.add(article.id))
 
-    // Beyond the Headlines: four newest published editorial articles across all eligible
-    // website sections, excluding the lead story and historical Everyday Explained editions
-    // so older daily explainers never duplicate or compete with the homepage Daily Explainer.
-    const related = selectBeyondTheHeadlines(lead, summaries, 4)
+    // Honour fixed placements first. On a small site, save unrelated items for
+    // their own sections rather than repeating them across the homepage.
+    const eligible=summaries.filter(a=>!used.has(a.id)&&!a.featured&&!a.pinnedAreas?.length)
+    const tags=new Set(lead?.tags?.map(t=>t.trim().toLowerCase()))
+    const ai=/\b(ai|artificial intelligence|anthropic|claude|gemini|openai|chatgpt)\b/i
+    function relevance(a:ArticleSummary){
+        if(a.tags?.some(t=>tags.has(t.trim().toLowerCase())))return 3
+        if(ai.test(lead?.title||"")&&ai.test(a.title))return 2
+        return a.section===lead?.section?1:0
+    }
+    const best=eligible.some(a=>relevance(a)>1)?2:1
+    const choices=eligible.length>=4?eligible:eligible.filter(a=>relevance(a)>=best)
+    const related=selectBeyondTheHeadlines(lead,choices,4).sort((a,b)=>relevance(b)-relevance(a))
+    related.forEach(a=>used.add(a.id))
     const howStuffWorks = selectHowStuffWorksSpotlight(summaries, null)
 
     const reservedNews = new Set(summaries.filter(a => !used.has(a.id) && !a.featured && (a.section === "news" || (a.section === "tech-kenya" && a.category.toLowerCase() === "news"))).sort((a,b) => Number(b.section === "news") - Number(a.section === "news")).slice(0,5).map(a => a.id))
@@ -388,6 +397,4 @@ export async function getPublishedPages(): Promise<PageContent[]> {
     )
 }
 
-export async function getSiteSettings(): Promise<SiteSettings> {
-    return getStore().getSettings()
-}
+export const getSiteSettings=cache(async ():Promise<SiteSettings>=>getStore().getSettings())

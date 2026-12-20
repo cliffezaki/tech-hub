@@ -2,16 +2,16 @@ import Link from "next/link"
 import { Linkedin, Mail, Twitter, Youtube } from "lucide-react"
 
 import { getSiteSettings } from "@/lib/content"
-import { readNavigation } from "@/lib/navigation"
-import { publicItems } from "@/lib/menu-layout"
+import { publicNavigation } from "@/lib/navigation"
+
 import { SiteLogo } from "@/components/site-logo"
 
 export async function Footer() {
     const [settings, navigation] = await Promise.all([
         getSiteSettings(),
-        readNavigation(),
+        publicNavigation(),
     ])
-    const items = publicItems(navigation.layout,navigation.pages).filter(i => !i.hidden)
+    const items = navigation.filter(i => !i.hidden)
     const links = items.filter(i => i.menu === "footer")
     const sections = items.filter(i => i.menu === "sections")
 

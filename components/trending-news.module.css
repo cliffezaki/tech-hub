@@ -5,7 +5,7 @@
 .indicator>span{width:5px;height:5px;background:hsl(var(--brand-red));border-radius:100%}
 .disclosure{font-size:.7rem;color:hsl(var(--muted-foreground));line-height:1.5}
 .feed>.disclosure{padding:8px 20px 16px}
-.list{padding:0 20px;list-style:none;margin:0;flex:1;min-height:0;overflow-y:auto;scrollbar-width:thin;overscroll-behavior:contain;scroll-behavior:smooth}
+.list{padding:0 20px;list-style:none;margin:0;flex:1;min-height:0;overflow-y:auto;scrollbar-width:thin;overscroll-behavior:auto;scroll-behavior:auto;overflow-anchor:none}
 .list li{border-top:1px solid hsl(var(--border))}
 .story{display:block;width:100%;text-align:left;padding:16px 0;cursor:pointer}
 .story h3{font-weight:750;font-size:.96rem;line-height:1.4;transition:color .15s}
@@ -32,9 +32,16 @@
 
 
 .list ol{list-style:none;margin:0;padding:0}
-.list[data-loop]{scroll-behavior:auto;scrollbar-width:none;overflow-anchor:none}
-.list[data-loop]::-webkit-scrollbar{display:none}
 .footer{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .pause{color:hsl(var(--foreground));font-weight:600;cursor:pointer;padding:6px 4px;margin:-6px -4px;flex-shrink:0}
 .pause:is(:hover,:focus-visible){text-decoration:underline}
 @media(max-width:767px){.feed{max-height:76svh}}
+.archive{display:block;margin-bottom:6px;font-size:.68rem;letter-spacing:.08em;text-transform:uppercase;font-weight:700;color:hsl(var(--brand-red))}
+@media(max-width:767px){
+.feed{border-radius:0;background:hsl(var(--muted)/.28);border-inline:none}
+.header h2{font-size:1.48rem;letter-spacing:-.04em}
+.story h3{font-size:1.09rem;line-height:1.31}
+.story p{font-size:.94rem;line-height:1.55}
+.more,.footer,.disclosure{font-size:.78rem}
+.pause{min-height:44px;padding-inline:14px;border-radius:2rem;background:hsl(var(--background));border:1px solid hsl(var(--border))}
+}

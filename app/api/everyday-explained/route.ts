@@ -1,13 +1,13 @@
 import { cleanEverydayCopy } from "@/lib/everyday-copy"
 import { aiWritingPaused } from "@/lib/ai-writing"
-import { randomUUID } from "node:crypto"
+import { dispatch, configure, readJob } from "@/lib/automation"
 import { revalidatePath } from "next/cache"
 import { authorized } from "@/lib/accounts"
 import { requireAdmin, PRIVATE_RESPONSE_HEADERS } from "@/lib/api"
 import { acquire, transition } from "@/lib/publishing-job"
 import { RecordConflict, getRecord, saveRecord } from "@/lib/platform-store"
-import { getSiteUrl } from "@/lib/site"
-import { headers, valid } from "@/lib/everyday-auth.mjs"
+
+import { valid } from "@/lib/everyday-auth.mjs"
 import { desk, change, publish, readStory, today, editionPath, validate, validateWorkingDraft, type Story } from "@/lib/everyday"
 
 export const dynamic = "force-dynamic"
@@ -31,7 +31,7 @@ export async function GET(request: Request) {
     }
     const draft = await getRecord<Story>(collection, "draft")
     return json({
-        state,
+        state: {...state,paused:(await readJob("everyday")).paused},
         draft: draft ? cleanEverydayCopy(draft) : null,
         status: await getRecord(collection, "status"),
     })
@@ -55,8 +55,8 @@ export async function POST(request: Request) {
             const daily = input.mode === "daily"
             const slot = daily ? "publisher" : "draft-worker"
             if (input.action === "start") {
-                if (await aiWritingPaused()) return json({ skip: true, reason: "AI writing is paused" })
-                if (daily && (state.paused || state.pinUntil >= day || state.lastDay === day))
+                if ((await readJob("everyday")).paused || await aiWritingPaused()) return json({ skip: true, reason: "AI writing is paused" })
+                if (daily && (state.pinUntil >= day))
                     return json({ skip: true })
                 const token = await acquire(collection, slot)
                 if (!token) return json({ skip: true })
@@ -74,6 +74,7 @@ export async function POST(request: Request) {
                 return json({ ok: true })
             }
             if (input.action !== "finish") return json({ error: "Unknown worker action" }, 400)
+            if ((await readJob("everyday")).paused || await aiWritingPaused()) return json({skip:true})
             validate(input.story)
             input.story = cleanEverydayCopy(input.story)
             if (state.recordVersion !== input.version || day !== input.date)
@@ -88,7 +89,7 @@ export async function POST(request: Request) {
                 throw Error("Topic already published")
             await transition(collection, slot, input.token, "committing")
             if (daily) {
-                if (state.paused || state.pinUntil >= day || state.lastDay === day)
+                if (state.pinUntil >= day)
                     return json({ skip: true })
                 await publish(state, input.story)
                 refresh(input.story.slug)
@@ -101,19 +102,14 @@ export async function POST(request: Request) {
             return json({ error: "The desk changed. Reload before continuing." }, 409)
         switch (input.action) {
             case "generate": {
-                if (await aiWritingPaused()) return json({ error: "AI writing is paused in the dashboard." }, 409)
-                if (!secret) throw Error("Missing worker configuration")
-                const body = JSON.stringify({ mode: "draft", job: randomUUID() })
-                const response = await fetch(
-                    new URL("/.netlify/functions/everyday-background", getSiteUrl()),
-                    { method: "POST", redirect: "error", headers: headers(secret, body), body },
-                )
-                if (!response.ok) throw Error("Background job unavailable")
+                if (!await dispatch("everyday",true,true)) return json({error:"Paused, running or requested in the past 15 minutes."},409)
                 break
             }
-            case "pause":
-                await change(state, { ...state, paused: !state.paused })
+            case "pause": {
+                const job=await readJob("everyday")
+                await configure("everyday",job.recordVersion,!job.paused,job.hours)
                 break
+            }
             case "draft":
                 await saveRecord(collection, "draft", validateWorkingDraft(input.story))
                 break

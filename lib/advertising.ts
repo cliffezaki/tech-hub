@@ -12,7 +12,7 @@ export async function activeAds(slot: string, pathname: string) {
     const ads = placements
         .filter(
             (p) =>
-                p.slot === slot &&
+                (slot==="*" || p.slot === slot) &&
                 p.enabled &&
                 (!p.paths ||
                     String(p.paths)
@@ -38,6 +38,7 @@ export async function activeAds(slot: string, pathname: string) {
                     ? [
                           {
                               id: c.id,
+                              slot:placement.slot,
                               placement: placement.id,
                               creative: {
                                   name: creative.name,

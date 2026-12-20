@@ -135,6 +135,7 @@ export const ADMIN_NAV = [
         label: "Everyday Explained",
         permission: "homepage.manage",
     },
+    {href:"/admin/editorial",label:"Editorial controls",permission:"settings.manage"},
     {
         href: "/admin/homepage",
         label: "Homepage",

@@ -72,9 +72,13 @@ assert.equal(saved.stories[0].sources.length, 2)
 assert.deepEqual(saved.stories[0].paragraphs, draft.paragraphs)
 assert.equal(await refreshKenya(env, mock, now + 1000), "unchanged")
 assert.equal(calls, 3)
+assert.equal(await refreshKenya({...env,force:true},mock,now+1500),"unchanged")
+assert.equal(calls,3,"A manual refresh must reuse unchanged evidence")
+records.delete("processed")
 approved = false
 assert.equal((await refreshKenya({ ...env, force: true }, mock, now + 2000)).verified, 0)
 assert.equal(records.get("feed"), saved)
+records.delete("processed")
 sources = 1
 assert.equal((await refreshKenya({ ...env, force: true }, mock, now + 3000)).verified, 0)
 assert.equal(calls, 7)

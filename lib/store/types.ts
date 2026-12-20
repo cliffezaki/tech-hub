@@ -1,3 +1,4 @@
+import type { Cursor } from "@/lib/discovery"
 import type { Article, MediaItem, PageContent, SiteSettings } from "@/lib/types"
 
 export type StoreMode = "sanity" | "file"
@@ -21,6 +22,8 @@ export interface ContentStore {
     /** True when the driver can persist changes in the current environment. */
     readonly writable: boolean
 
+    discovery?(cursor:Cursor|null):Promise<Article[]>
+    publicSummaries?():Promise<Article[]>
     listArticles(includeDrafts?: boolean): Promise<Article[]>
     getArticle(id: string, includeDrafts?: boolean): Promise<Article | null>
     getArticleBySlug(slug: string, includeDrafts?: boolean): Promise<Article | null>

@@ -18,8 +18,8 @@ import { cleanRecord, MODULES, type RecordData } from "@/lib/modules"
 import { currentUser, sameOrigin, throttle } from "@/lib/accounts"
 import { activeAds, publishingConfig } from "@/lib/advertising"
 import { getStore } from "@/lib/store"
-import { readNavigation } from "@/lib/navigation"
-import { publicItems } from "@/lib/menu-layout"
+import { publicNavigation } from "@/lib/navigation"
+
 type Context = { params: Promise<{ resource: string }> }
 export async function GET(request: Request, { params }: Context) {
     const { resource } = await params
@@ -29,9 +29,8 @@ export async function GET(request: Request, { params }: Context) {
             resource === "config" ? { analytics: false, comments: false } : []
         )
     try {
-        if (resource === "navigation") {
-            const { layout, pages } = await readNavigation()
-            return NextResponse.json(publicItems(layout, pages), {headers:{"Cache-Control":"no-store"}})
+        if(resource==="navigation"){
+            return NextResponse.json(await publicNavigation(),{headers:{"Cache-Control":"public, max-age=60"}})
         }
         if (resource === "config") {
             const config = await publishingConfig()

@@ -1,11 +1,12 @@
 "use client"
+import { useSections } from "@/components/section-context"
 
 import { useMemo, useState } from "react"
 import { Search } from "lucide-react"
 
 import { ArticleCard } from "@/components/article-card"
 import { Input } from "@/components/ui/input"
-import { ARTICLE_SECTIONS, SECTION_META } from "@/lib/types"
+import { ARTICLE_SECTIONS } from "@/lib/types"
 import type { ArticleSummary, ArticleSection } from "@/lib/types"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
@@ -15,6 +16,7 @@ import { Button } from "@/components/ui/button"
  * and avoids adding a search service to the deployment.
  */
 export function SearchClient({ articles, initialCategory, initialSection }: { articles: ArticleSummary[]; initialCategory?: string; initialSection?: string }) {
+    const s = useSections()
     const [query, setQuery] = useState("")
     const [section, setSection] = useState<ArticleSection | "all">(ARTICLE_SECTIONS.includes(initialSection as ArticleSection) ? initialSection as ArticleSection : "all")
     const [category, setCategory] = useState(initialCategory && articles.some(a => a.category === initialCategory) ? initialCategory : "all")
@@ -63,7 +65,7 @@ export function SearchClient({ articles, initialCategory, initialSection }: { ar
 
             <datalist id="search-suggestions">{query.trim().length >= 2 && articles.filter(a => a.title.toLowerCase().includes(query.toLowerCase())).slice(0, 6).map(a => <option key={a.id} value={a.title} />)}</datalist>
             <div className="mt-4 flex flex-wrap justify-center gap-2">
-                {(["all", ...ARTICLE_SECTIONS] as const).map((option) => (
+                {(["all", ...ARTICLE_SECTIONS.filter(id=>s[id].visible)] as const).map((option) => (
                     <button
                         key={option}
                         type="button"
@@ -76,7 +78,7 @@ export function SearchClient({ articles, initialCategory, initialSection }: { ar
                         )}
                         aria-pressed={section === option}
                     >
-                        {option === "all" ? "Everything" : SECTION_META[option].label}
+                        {option === "all" ? "Everything" : s[option].name}
                     </button>
                 ))}
             </div>

@@ -1,11 +1,13 @@
 "use client"
+import { useSections } from "@/components/section-context"
 import { useRef, useState } from "react"
 import type { KenyaStory } from "@/lib/kenya-feed"
 export function KenyaPulse({stories}:{stories:KenyaStory[]}) {
+    const s = useSections()
     const dialog=useRef<HTMLDialogElement>(null)
     const [story,setStory]=useState<KenyaStory>()
     function open(item:KenyaStory) { setStory(item); dialog.current?.showModal() }
-    return <><h2 className="mt-2 font-serif text-2xl font-bold">Kenya Tech Pulse</h2>
+    return <><h2 className="mt-2 font-serif text-2xl font-bold">{s.pulse.name}</h2>
         <div className="mt-5 grid gap-x-10 md:grid-cols-2">{stories.map(item=><article key={item.id} className="min-w-0 border-t py-5">
             <button aria-haspopup="dialog" className="text-pretty text-left font-serif text-xl md:text-2xl font-bold hover:underline" onClick={()=>open(item)}>{item.headline}</button>
             <p className="mt-2 max-w-[58ch] text-base leading-relaxed text-muted-foreground">{item.summary}</p>

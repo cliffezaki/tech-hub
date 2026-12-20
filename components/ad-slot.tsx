@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react"
 import { usePathname } from "next/navigation"
 import { track } from "@/components/tracking"
 type Ad = {
+    slot:string
     id: string
     placement: string
     creative: {
@@ -15,19 +16,27 @@ type Ad = {
         destination: string
     }
 }
+// All mounted placements on this page share one request. Never cache tracking events.
+const emptyAds:Ad[]=[]
+let request:{path:string;until:number;result:Promise<Ad[]>}|undefined
+function adsFor(path:string){
+    if(!request || request.path!==path || request.until<Date.now()){
+        const result=fetch("/api/public/ads?slot=*&path="+encodeURIComponent(path))
+            .then(r=>r.json()).then(rows=>Array.isArray(rows)?rows:[])
+        request={path,until:Date.now()+10000,result}
+    }
+    return request.result
+}
 export function AdSlot({ slot }: { slot: string }) {
     const path = usePathname()
-    const [ads, setAds] = useState<Ad[]>([])
+    const [loaded,setLoaded]=useState<{path:string;slot:string;ads:Ad[]}>()
+    const ads=loaded?.path===path && loaded.slot===slot?loaded.ads:emptyAds
     const ref = useRef<HTMLDivElement>(null)
     useEffect(() => {
         let active = true
-        setAds([])
-        fetch(
-            `/api/public/ads?slot=${encodeURIComponent(slot)}&path=${encodeURIComponent(path)}`
-        )
-            .then((r) => r.json())
-            .then((d) => { if (active) setAds(Array.isArray(d) ? d : []) })
-            .catch(() => {})
+        adsFor(path).then(rows=>{
+            if(active)setLoaded({path,slot,ads:rows.filter(row=>row.slot===slot)})
+        }).catch(()=>{})
         return () => { active = false }
     }, [slot, path])
     useEffect(() => {
