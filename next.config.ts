@@ -9,7 +9,9 @@ const nextConfig: NextConfig = {
             { key: "X-Frame-Options", value: "SAMEORIGIN" },
             { key: "Content-Security-Policy", value: "frame-ancestors 'self'; base-uri 'self'; object-src 'none'" },
             { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
-        ] }, { source: "/api/:path*", headers: [
+        // Only the two exact public feeds set their own caching policy.
+        // Nested routes such as /api/trending/manage must remain private.
+        ] }, { source: "/api/:path((?!(?:trending|discover)/?$).*)", headers: [
             { key: "Cache-Control", value: "private, no-store" },
         ] }, { source: "/reader/:path*", headers: [
             { key: "Cache-Control", value: "private, no-store" },

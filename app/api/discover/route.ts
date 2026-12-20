@@ -8,7 +8,10 @@ export async function GET(request: Request) {
     try {
         cursor = readCursor(new URL(request.url).searchParams.get("after"))
     } catch {
-        return Response.json({ error: "Invalid cursor" }, { status: 400 })
+        return Response.json({ error: "Invalid cursor" }, {
+            status: 400,
+            headers: { "Cache-Control": "no-store", "Netlify-Vary": "query=after" },
+        })
     }
     const store = getStore()
     const [articles, archive, sections] = await Promise.all([
@@ -37,6 +40,7 @@ export async function GET(request: Request) {
     return Response.json(page([...stories, ...editions], cursor), {
         headers: {
             "Cache-Control": "public, max-age=60, s-maxage=300, stale-while-revalidate=60",
+            "Netlify-CDN-Cache-Control": "public, durable, max-age=300, stale-while-revalidate=60",
             "Netlify-Vary": "query=after",
         },
     })
