@@ -7,7 +7,7 @@ import { TrendingNews } from "@/components/trending-news"
 import { EditorialGrid, ReviewStrip } from "@/components/editorial-stories"
 import { ArticleRow } from "@/components/article-row"
 import { NewsTicker } from "@/components/news-ticker"
-import { ArrowRight, PenLine } from "lucide-react"
+import { ArrowRight, ArrowUpRight, PenLine } from "lucide-react"
 
 import { ArticleCard } from "@/components/article-card"
 import { NewsletterBox } from "@/components/newsletter-box"
@@ -181,13 +181,11 @@ export default async function Home() {
                                                 className="group block py-3 font-serif text-[0.98rem] leading-snug text-foreground transition-colors hover:text-brand-red focus-visible:underline"
                                             >
                                                 <span className="group-hover:underline">{article.title}</span>
-                                                {"\u00A0"}
-                                                <span
+                                                <ArrowUpRight
                                                     aria-hidden="true"
-                                                    className="inline-block whitespace-nowrap text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-brand-red"
-                                                >
-                                                    ↗
-                                                </span>
+                                                    className="beyond-arrow ml-1 inline-block size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-brand-red"
+                                                    strokeWidth={1.65}
+                                                />
                                             </Link>
                                         ))}
                                     </div>

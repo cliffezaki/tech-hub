@@ -2,9 +2,9 @@
 
 ## Reading
 
-The homepage reads the last verified Trending feed once. The read route returns up to five source-checked summaries. Cached browser briefings are used if that request fails. The list never replaces itself on a timer. Native scrolling, the pause control and the briefing dialog share a single viewport. Near the end, the client requests the next eight published links from `/api/discover`. Each page has a publication time and ID cursor. The last response has a null cursor. Append-only rendering preserves the reader’s position.
+Trending Now reads only the dedicated `/api/trending` feed, once per mount. It displays up to five verified AI briefings and falls back to previously saved briefings when unavailable. It never fills gaps from other desks. The standalone `/api/discover` archive remains available independently.
 
-Sanity supplies a bounded projection with one lookahead row. The Everyday Explained desk contributes publication metadata from its existing edition index, without loading saved revisions. The development file store reads the local JSON files. The client filters duplicate links, IDs and normalised titles. The archive endpoint has a short public cache lifetime and no generation path.
+The list uses native vertical scrolling with document scroll chaining at both ends. It never wraps. Below 768 px, automatic scrolling runs only while the list is visible, has overflow, and the visitor allows motion. Interaction, momentum and opening a briefing suspend it. Pause and Resume are available on mobile. Wider screens are manual only.
 
 ## Operations
 

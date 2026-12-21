@@ -3,9 +3,27 @@
 import { useEffect, useRef, useState } from "react"
 import type { TrendingStory } from "@/lib/trending-types"
 import { briefingParagraphs } from "@/lib/briefing-paragraphs"
-import { useDiscovery } from "./use-discovery"
+import { useBriefingScroll } from "./use-briefing-scroll"
 import { SourceLogos } from "./source-logos"
 import styles from "./trending-news.module.css"
+
+// Both the live response and the offline fallback contain only this desk's briefings.
+function briefings(value: unknown): TrendingStory[] {
+    if (!Array.isArray(value)) return []
+    return value
+        .filter(
+            (s) =>
+                s?.id &&
+                s.headline &&
+                s.summary &&
+                s.detail &&
+                s.whyItMatters &&
+                Array.isArray(s.sources) &&
+                s.sources.length >= 3,
+        )
+        .filter((s, i, all) => all.findIndex((b) => b.id === s.id || b.headline === s.headline) === i)
+        .slice(0, 5)
+}
 
 export function TrendingNews({
     name,
@@ -23,8 +41,9 @@ export function TrendingNews({
     const feedRef = useRef<HTMLElement>(null)
     const view = useRef<HTMLDivElement>(null)
     const [paused, setPaused] = useState(false)
-    const ready = status !== "loading"
-    const feedItems = useDiscovery(view, stories, ready, paused || !!selected)
+    const ready = stories.length > 0
+    const [scrollable, setScrollable] = useState(false)
+    useBriefingScroll(view, ready && scrollable && !paused && !selected)
     const dialog = useRef<HTMLDialogElement>(null)
     const opener = useRef<HTMLButtonElement | null>(null)
 
@@ -35,12 +54,8 @@ export function TrendingNews({
                 const response = await fetch("/api/trending", { signal: controller.signal })
                 if (!response.ok) throw new Error("Unavailable")
                 const feed = await response.json()
-                if (!feed.stories?.length) throw new Error("Empty feed")
-                const latest = (feed.stories as TrendingStory[])
-                    .filter(
-                        (s, i, all) => all.findIndex((b) => b.id === s.id || b.headline === s.headline) === i,
-                    )
-                    .slice(0, 5)
+                const latest = briefings(feed.stories)
+                if (!latest.length) throw new Error("Empty feed")
                 setStories(latest)
                 try {
                     localStorage.setItem("verified-briefings-v1", JSON.stringify(latest))
@@ -50,7 +65,7 @@ export function TrendingNews({
                 if (!controller.signal.aborted) {
                     try {
                         const saved = JSON.parse(localStorage.getItem("verified-briefings-v1") || "null")
-                        if (Array.isArray(saved)) setStories(saved.slice(0, 5))
+                        setStories(briefings(saved))
                     } catch {}
                     setStatus("delayed")
                 }
@@ -62,7 +77,7 @@ export function TrendingNews({
 
     useEffect(() => {
         const feed = feedRef.current,
-            list = view.current?.querySelector("ol:not([aria-hidden])"),
+            list = view.current?.querySelector("ol"),
             viewport = view.current
         if (!feed || !list || !viewport) return
         const entries = Array.from(list.children).slice(0, 3)
@@ -71,9 +86,11 @@ export function TrendingNews({
             const chrome = feed.offsetHeight - viewport.offsetHeight
             const visible = entries.slice(0, desktop.matches || window.innerWidth < 768 ? 2 : 3)
             const height = visible.reduce((sum, row) => sum + row.getBoundingClientRect().height, 0)
-            setFeedHeight(Math.ceil(chrome + Math.max(260, height)))
+            setFeedHeight(Math.ceil(chrome + height))
+            setScrollable(viewport.scrollHeight > viewport.clientHeight + 1)
         }
         const observer = new ResizeObserver(measure)
+        observer.observe(viewport)
         entries.forEach((entry) => observer.observe(entry))
         for (const child of Array.from(feed.children)) {
             if (child !== viewport && child.tagName !== "DIALOG") observer.observe(child)
@@ -86,7 +103,7 @@ export function TrendingNews({
             window.removeEventListener("resize", measure)
             desktop.removeEventListener("change", measure)
         }
-    }, [stories, status, feedItems.articles.length])
+    }, [stories, status])
 
     useEffect(() => {
         const element = dialog.current
@@ -140,31 +157,6 @@ export function TrendingNews({
                                 </button>
                             </li>
                         ))}
-                        {feedItems.articles.map((item) => (
-                            <li key={item.id}>
-                                <a href={item.href} className={styles.story}>
-                                    <span className={styles.archive}>Article · {item.category}</span>
-                                    <h3>{item.title}</h3>
-                                    <span className={styles.more}>
-                                        {new Date(item.publishedAt).toLocaleDateString("en-GB", {
-                                            day: "numeric",
-                                            month: "short",
-                                            year: "numeric",
-                                        })}{" "}
-                                        · {item.readTime} ↗
-                                    </span>
-                                </a>
-                            </li>
-                        ))}
-                        <li ref={feedItems.marker} className={styles.empty} role="status">
-                            {feedItems.error ? (
-                                <button onClick={feedItems.again}>Try loading articles again</button>
-                            ) : feedItems.done ? (
-                                "You’ve reached the end."
-                            ) : (
-                                "Loading articles…"
-                            )}
-                        </li>
                     </ol>
                 </div>
             ) : (
@@ -176,8 +168,10 @@ export function TrendingNews({
             )}
             {ready && (
                 <p className={styles.footer}>
-                    {status === "ready" ? "Briefings & articles" : "Published stories"}
-                    {ready && (
+                    {status === "ready"
+                        ? `${stories.length} AI briefing${stories.length === 1 ? "" : "s"}`
+                        : "Showing recent briefings · Updates delayed"}
+                    {scrollable && (
                         <button
                             type="button"
                             className={styles.pause}
