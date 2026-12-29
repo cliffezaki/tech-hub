@@ -7,3 +7,17 @@
 
 # Netlify automatically installs its maintained Next.js adapter.
 # Keep private database, session and SMTP credentials in the hosting dashboard.
+
+# Experiment only in this unmerged draft pull request. Netlify's own build
+# plugin applies the policy to the hosted HTML response, after SSR.
+[[plugins]]
+  package = "@netlify/plugin-csp-nonce"
+  [plugins.inputs]
+    reportOnly = false
+    strictDynamic = true
+    unsafeInline = false
+    unsafeEval = false
+    self = true
+    https = false
+    http = false
+    excludedPath = ["/api/*", "/admin", "/admin/*", "/studio", "/studio/*", "/_next/*"]
