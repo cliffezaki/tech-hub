@@ -1,4 +1,5 @@
 import type { Metadata } from "next"
+import { headers } from "next/headers"
 
 
 import "./globals.css"
@@ -57,6 +58,7 @@ export default async function RootLayout({
     children,
 }: Readonly<{ children: React.ReactNode }>) {
     const publishing = await publishingConfig()
+    const nonce = (await headers()).get("x-techhub-csp-nonce") ?? undefined
     return (
         <html
             lang={String(publishing?.language || "en")}
@@ -65,6 +67,7 @@ export default async function RootLayout({
         >
             <body suppressHydrationWarning>
                 <ThemeProvider
+                    nonce={nonce}
                     attribute="class"
                     themes={["light", "dark", "midnight"]}
                     value={{light:"light",dark:"midnight",midnight:"midnight"}}

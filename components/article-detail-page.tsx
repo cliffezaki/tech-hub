@@ -1,3 +1,4 @@
+import { headers } from "next/headers"
 import { getSections } from "@/lib/sections"
 import { headlineStyle } from "@/lib/title-typography"
 import { ReadingGuide } from "@/components/reading-guide"
@@ -43,6 +44,8 @@ export async function ArticleDetailPage({
     const s = await getSections()
     const meta = {...SECTION_META[section],label:s[section].name}
 
+    const nonce = (await headers()).get("x-techhub-csp-nonce") ?? undefined
+
     // Helps Google show the headline, author, and image in search results.
     const structuredData = {
         "@context": "https://schema.org",
@@ -59,6 +62,7 @@ export async function ArticleDetailPage({
     return (
         <>
             <script
+                nonce={nonce}
                 type="application/ld+json"
                 dangerouslySetInnerHTML={{
                     __html: JSON.stringify(structuredData).replace(
@@ -68,7 +72,7 @@ export async function ArticleDetailPage({
                 }}
             />
 
-            <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify({ "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: [
+            <script nonce={nonce} type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify({ "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: [
                 { "@type": "ListItem", position: 1, name: "Home", item: getSiteUrl() },
                 { "@type": "ListItem", position: 2, name: meta.label, item: `${getSiteUrl()}/${section}` },
                 { "@type": "ListItem", position: 3, name: article.title, item: `${getSiteUrl()}${article.href}` },
